@@ -1,0 +1,196 @@
+\section{Sharing price comparisons across descriptors}\label{app:projections}
+For the shared-root fixed-point bound the term linear in the bit length of a price can be charged once across many descriptors. We describe how to compare projections at cell births and how to represent their weighted lattice points. In this appendix $N=n+L+2$ is the padded dimension. A descriptor consists of ordered
+signed slots $s_1,\ldots,s_q$, a genuine pivot $v$ or the zero pivot, and
+integer guesses $z$ in a public box. Set $z_0=0$. At gain $t$ all
+tests compare $z_i-z_j$ to $p_i(t)-p_j(t)$ where
+$p_i(t)=y_{s_i,t}$ for $i>0$ and $p_0(t)=(H_\ell)_v$ (the historical
+ancestor proposal at the pivot) or zero. Each potential uses only its
+own identity. The payoff is bounded by one and depends only on the
+trichotomies, including ties. There are $\softO(N^{q+1})$ groups.
+Coordinate and price bit lengths are $B=\softO(L)$ on a public fixed grid.
+The retaining-ancestor cutoff depends only on the type schedule and depth. Hence at fixed levels and type all descriptors see the same gain times and epoch boundaries. In $m$ gains each creates $O_q((m+1)^q)$ face records, including lower-dimensional faces. To split a face we need extrema of its projections on the real closure. A nonempty child inherits its parent's per-expert vector before the gain is applied. Theorem~\ref{thm:history-engine} bounds the amortized short visits by $\softO((1+\mathcal H)^{q-1+q\zeta})$ for epoch length $\mathcal H$ and fixed $0<\zeta<1/q$.
+
+\subsection{Comparing paths}
+Use integer units of the common price grid. A raw directed edge
+contributes $p_i(t)-p_j(t)$. Encode box bounds by constantly many
+synthetic times with fixed public potentials (one position set to
+its endpoint and the rest zero). A projection expression with ordered
+ends $i,j$ consists of a simple path between them, one raw key per
+oriented edge, plus constantly many signed powers of two. This permits
+bounded integer corrections. Bit positions used below are bounded by
+the public coordinate bit length up to additive constants.
+\begin{lemma}
+Two such expressions in the same direction can be compared exactly
+with polylogarithmic bit work, with total online preparation
+$\softO(N^q(m+1)^qB)$ per common epoch.
+\end{lemma}
+\begin{proof}
+Insert all missing formal vertices into any edge of a path with the
+same time throughout. The extra potentials cancel. The resulting two
+Hamilton paths have $q$ edges each. In their signed difference put the
+two edge occurrences touching $i$ in the first part and those touching
+$j$ in the second. They are disjoint since $q\ge2$ excludes a direct
+edge between the two ends. Fill each part to $q$ occurrences, reversing
+signs in the second subtotal to obtain a difference $U-V$. The first
+subtotal omits $j$, the second omits $i$. Repeated physical identities
+do not merge formal vertices.
+
+Generate all signed $q$-term edge lists on at most $q$ positions with
+all identity and time assignments, indexed by lists, signs, times and
+identities. Each position has at most $2N$ choices including a pivot
+when present. The level choices cost only polylogarithmic factors.
+At each gain enumerate lists having that latest time by designating
+its first occurrence; initialize synthetic times first. Store sums
+shifted by a common public offset as equally padded nonnegative binary
+integers with room for the corrections. Intern every aligned binary
+block of power-of-two length by a deterministic balanced dictionary
+of its length and the two half-block names. By induction equal names
+are equivalent to equal strings. Include constant blocks of zeros
+and ones. This takes $\softO(B)$ work per sum, including addressing.
+
+Move positive corrections to one side and negatives to the other.
+Adding $2^a$ changes the run of ones starting at $a$ to zeros and
+sets the next zero to one. After constantly many such edits a string
+consists of constantly many intervals carrying original bits in their
+original positions or constant bits. To locate the next zero or the
+highest disagreement between two strings, split at interval boundaries,
+cover each interval by $O(\log B)$ aligned blocks, compare names and
+descend inside the first unequal block. Padding prevents overflow.
+This yields exact order and equality using only short indices.
+\end{proof}
+\subsection{Positive quadrature with succinct projections}
+Keep the strongest bound per orientation, representing equalities as
+two inequalities. For split reporting use the original real closure.
+For the expert set round each strict or weak bound inward to its
+integer threshold and reject nonintegral equalities. The grid-unit
+correction is bounded and computable once per threshold insertion in
+$\softO(B)$ per group per gain. The resulting closed bounded polytope
+$P$ contains exactly the required integer points. For either system
+enumerate tight spanning trees and test each solution against all
+inequalities. Indeed at a vertex the tight graph is connected (else
+a component missing 0 could translate in either direction). A tight
+tree determines a unique point, and every bounded nonempty polytope
+has a vertex. With integral bounds all vertices are integral. Each
+vertex projection is a simple oriented tree path. Feasibility, extrema
+and split tests therefore use the comparison lemma.
+
+Fix an accuracy $\eta>0$. We construct a positive constant-support
+quadrature on integer points whose unnormalized error is at most
+$\eta\,|P\cap\mathbb Z^q|$ for every payoff bounded by one depending
+on a fixed bounded number of direction trichotomies, including the
+constant one. Constants can depend on the accuracy and arity list.
+
+Take $T=2^J$ for a large fixed $J$. Maintain a forest of fixed equations.
+If a difference of vertices in different components has width $w<T$,
+choose simple shortest paths in the two directions in the constraint
+graph (arc $j\to i$ of length $c$ means $z_i-z_j\le c$). Their lengths
+are the two tight upper bounds: feasibility excludes negative cycles,
+and distances from a source satisfy all constraints after translation
+to anchor $z_0$. Box bounds ensure connectivity. The two paths give
+a closed walk of length $w$. Its nonnegative edge slacks sum to $w$
+at every feasible point. Some arc crosses components. For this arc
+with bound $c$, branch on the difference $c-t$ for integers
+$0\le t\le T$, discarding infeasible choices. Add the equality in both
+orientations and join the two components. The branches partition the
+integer points. All bounds remain raw keys plus bounded shifts, since
+there are at most $q$ joins. Testing width against $T$ compares two
+parallel extreme paths with a correction. Shortest paths can also be
+selected by enumerating and comparing parallel simple paths. With one
+component give the unique potential mass one.
+
+On a surviving section choose one representative per component, with
+0 representing its component. All members differ from representatives
+by fixed integers. Nonconstant constraints and payoff directions are
+translates of representative differences. For each pair find the
+largest power $\ell_{ij}$ of two at most its width $w_{ij}\ge T$
+by binary search on the exponent using parallel comparisons. Choose
+a minimum spanning tree for the short keys $\log_2\ell_{ij}$. On the
+tree path from $i$ to $j$, every edge $e$ has $w_e<2w_{ij}$ by the
+exchange property, and some edge has $w_e\ge w_{ij}/q$ by subadditivity
+of ranges. Tree differences are independent coordinates with lattice
+$\mathbb Z^d$, where $d$ counts free representatives, as root-path
+sums recover all representatives and all members integrally.
+
+Put $V=\prod_e w_e$. The section lies in a tree-coordinate box of
+volume $V$ and has volume at least $c_q V$ for a positive constant.
+For each directed representative pair take a witness with maximum
+slack from its tight upper limit. Their average has slack at least
+$w_{ij}/[q(q+1)]$ for each direction. Changing each tree coordinate
+by at most $w_e/[4q^2(q+1)]$ stays feasible by the path bound, giving
+the required inner box. Also a slab of thickness $\lambda w_{ij}$
+in that direction inside a box of sides at most $3w_e$ has volume
+at most $q3^{d-1}\lambda V$: integrate along a path edge of width
+at least $w_{ij}/q$, whose coefficient is $\pm1$.
+
+Anchor at any integral vertex from tight-tree enumeration in the
+original graph. In tree coordinates use integer steps
+$s_e=2^{-J}\ell_e\in(2^{-J-1}w_e,2^{-J}w_e]$. Try offsets $m_es_e$
+with integers $|m_e|\le2^{J+1}$ from the anchor; this includes every
+feasible grid point. Give each feasible sample weight $\prod_e s_e$,
+recorded by its exponent. Its projection for any original pair is
+the anchor's projected path plus the signed shifts on the representative
+tree path (zero shift within one component). Thus projections have
+bounded binary sparsity in their corrections, even in common grid
+units. Inclusion and projection comparisons across different cells
+are short.
+
+Tile space by centered half-open boxes, both for the sampling mesh
+and for the unit lattice. Extend the center payoff times its
+feasibility indicator constantly on each tile. Its integral equals
+the weighted sum. Where the extension differs from the integrand,
+either point or center is feasible, so the point lies in the range
+box enlarged by half a mesh on each side. A nonconstant facet or
+payoff threshold is crossed or touched; displacement in its direction
+is at most $q2^{-J}w_{ij}$ by the path bound for either mesh. Constant
+directions, including equalities throughout the section, agree
+identically. The slab estimate gives total integral error at most
+$C_q2^{-J}V$ for each grid, including the bounded number of tests
+and the bound two on the change. The unit-grid estimate for the
+constant payoff gives true count at least $c_qV/2$ for sufficiently
+large $J$. Choose $4C_q2^{-J}/c_q\le\eta$. Comparing the two sums
+proves the claim, and every nonempty section has a positive sample
+for $\eta<1$. Sum over disjoint lattice branches even when their
+affine dimensions differ.
+\subsection{Bit work per gain}
+Use the path expressions for extrema, thresholds, atom locators and
+sample projection keys in Section~\ref{sec:history}. The split index and projection-rank
+trees use separate orders per direction, and the partition tree is constructed
+on short orders. Thus births require only polylogarithmic work each
+with constants depending on arity and accuracy. Insert all gain planes
+before applying the gain as in Section~\ref{sec:history}, so any representative classifies
+its true cell. Expand coordinates only for selected points requested
+by a market at $\softO(B)$ per point.
+
+To justify replacing the exact counts in Section~\ref{sec:history}, keep the per-expert
+live and snapshot vectors separately from aggregate weights.
+Every expert in a cell has the same component value. Multiply that
+value by the quadrature weights for its summary. For true component
+mass $W$ the sum of the absolute leaf error bounds is at most $\eta W$,
+both for payoffs and for totals. Splitting copies the per-expert vector
+and constructs fresh child quadratures. Between replacements uniform
+nonnegative maps preserve the componentwise inequalities. Consequently
+the count error is incurred only for the present leaves. Equivalently,
+the merge routines approximate the positive measure on the current
+atoms, whose mass is between $(1-\eta)W$ and $(1+\eta)W$. Apply the
+height-based summary and finite gate budget of Section~\ref{sec:history} to this
+measure, rebuilding from leaves and pending tags as there. The initial
+atom masses are powers of two with short exponents. One can enlarge the
+public polynomial gate bound in the history engine to cover the construction; its
+logarithm remains short. An unnormalized summary error of $\epsilon$
+times represented mass gives error at most
+$(\eta+(1+\eta)\epsilon)W$, in addition to the per-expert finite
+rounding allowance. Choosing these tolerances sufficiently small fixed
+fractions of the positive slack in the market inequality preserves the semantic market
+inequality, including normalization. The finite rounding bounds then give $O(B)$ bits
+for expanded ordinary market masses. All selected relative points are
+integral, so the common-grid optimizer of Section~\ref{sec:flow-market} applies.
+This preserves the output and query guarantees of Section~\ref{sec:fixedpoints}.
+
+In a nonempty synchronized epoch shared preparation costs
+$\softO(N^qB(m+1)^q)$. Across groups short births and rebuilds cost
+$\softO(N^{q+1}(m+1)^q)$ by the face count and near-linear short
+construction per rebuild with logarithmic rebuilding charges in the proof of Theorem~\ref{thm:history-engine}.
+Since $B=\softO(N)$ and $m\le\mathcal H$, both amortize to
+$\softO(N^{q+1}(1+\mathcal H)^{q-1})$ per gain. Empty epochs need
+no structure. Short visits have history exponent $q-1+q\zeta$.
+The remaining long-coordinate operations and query traffic fit the optimizer bound in Section~\ref{sec:transport}. Multiplying the history cost per gain by $\softO(N^{1+X})$ provisional visits gives the exponent $X+q+2+(q-1+q\zeta)H$ used there.

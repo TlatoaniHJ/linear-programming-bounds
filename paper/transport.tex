@@ -1,0 +1,319 @@
+\section{Sharing the root across changes of arity}\label{sec:transport}
+
+We now prove the LP bound in Theorem~\ref{thm:lp-main} and the shared-root row of Table~\ref{tab:tradeoff}. Here a root trial means one invocation of the full recursion from its first level. A tuple at depth $j$ may depend on a price posted many levels earlier. The algorithm needs the earlier price only while the corresponding experts carry enough weight to affect the proof of progress. We bound this weight in two ways. First we follow the change in density of a tuple across levels. For LP we also bound the mass of each individual tuple and count the tuples. Either estimate suffices to discard a history.
+
+Use the price problem of Section~\ref{sec:common}. A slot is one of the two signs of a coordinate. Its surplus at a price is the hidden demand on the slot minus its signed price. For LP, Sections~\ref{lp:section}--\ref{lp:schedule} give at most $2N$ slots, $N=O(m+1)$, and log expert count $B_0=\softO(N^4)$. For the contraction put $n=d$, $L=L_d$ and $N=n+L+2$. Extend the map to $N$ coordinates by setting every extra output to zero and ignoring the extra inputs. Its fixed point extends by zeros, its contraction factor is unchanged, and one padded evaluation requires one original evaluation. Lemma~\ref{lem:fp-label-reduction} then gives the same price problem with $B_0=O(L)$, since $\log N=O(L)$. In either reduction the supplied label is positive on every slot attaining a nonnegative maximum surplus. A price with no positive surplus gives the required output.
+
+At each ordinary level, the algorithm prices a market of ordered $q$-tuples, makes an odd number $r$ of probes, and returns their coordinatewise median. A probe posts a price, calls the child, and updates weights using the sign of each child's price change, with the label breaking ties. The gain $g$ of a tuple is the least feedback among its winning options, including the outside option. A local update multiplies its weight by $(1+\eta g)/(1+\eta\varepsilon)$, where $\varepsilon=10^{-12}$ is the market error allowance. A product $P$ of updates returns $1-s+sP$ on a local class and $1-S+SP$ on a deeper class. These affine returns preserve the wealth bound: pricing gives mean normalized gain factor at most one under the current weights, and mixing a product with the unit return preserves this inequality on exit. An omitted update returns one. The initial threshold is zero. Later a pivot records the identity, level, and posted price of the slot whose surplus last raised the threshold.
+
+A run is a consecutive sequence of levels with identical parameters. The supplied files \path{lp_schedule} and \path{fp_schedule} give the runs in execution order. Each line gives a row identifier and a share $f$ in units of $10^{-11}$. The shares apportion the factor $4N$ of growth required at the leaf. A row in \path{adaptive_rows} specifies the arity $q$, maximum proof state $K$, probe count $r$, and number $m_c$ of cells per state. Its remaining entries are $B,d,\rho,\eta,o,G,F,T,s,S,c_0,\ldots,c_K$. Here $d$ is a row parameter local to this section. The number $B$ bounds the ratio of the largest to the smallest density multiplier at one level, $d$ is the initial rank cutoff, and $\rho$ bounds decay of the mass reserved for later levels. The constants $G,T$ specify how boost and local mass vary with proof state, $o$ sets the scale of the reserve, $F$ bounds the density used to select ranks, and $c_i$ is the charge required from a failed call in state $i$.
+The LP schedule also uses identifiers $10000+q$. Their arity-$q$ parameters and policies appear in \path{certificates/transport/envelopes}. These rows use separate affine returns at offsets one through three. Appendix~\ref{app:envelopes} proves their local charge inequalities and the common-reference bound needed at a boundary.
+
+Put $Z=1+(B-1)d$, $\beta=B/Z$, $A=\sqrt B/Z$ and $x=\rho/\beta$. Take the least positive run depth $h$ satisfying $A^h>(4N)^f$. Squaring and clearing the fixed denominator of $f$ gives a rational comparison. The leaf uses the coordinatewise weighted median of the ordinary proposals, with weight $\log B$ at each level. Comparisons of sums of these weights reduce to comparisons of products of rational numbers.
+
+\subsection{An admissible state for each cell}
+At a node, sort the incoming unit slot mass $\mu$ by decreasing posted
+surplus (fix ties). Split the unit interval into the corresponding slot
+intervals. In state $0\le i\le K$ put
+\[
+ h_i=(ZG^i-1)/(B-1),\quad M_i=T^i,\quad U=\max_i G^i/h_i.
+\]
+Use $m_c$ equal cells on $[0,h_i]$. If a cell ends at $W$, its admissible
+states $j\in\{0,\ldots,K\}$ satisfy, with $b'=\beta G^{j-i}$,
+\[
+ b'>1,\qquad b'[1+(B-1)W]\le B.
+ \tag{A}
+\]
+For rank $0<w\le W$ in this cell multiply the top mass by $b'$ and the
+remaining mass by $(1-b'w)/(1-w)$. Condition (A) puts this second multiplier
+in $[b'/B,b']$. Pass the larger of the incoming threshold and the surplus
+at rank $w$. A strict increase gives a new pivot at the identity containing
+$w$. Endpoints of rank intervals have measure zero.
+
+For $J\sim{\rm Bin}(q,W)$ put
+\[
+ D_j(W)=\min\left((b')^q,\max_{0\le k<q}
+       \frac{qb'W-k}{\mathbb E(J-k)_+}\right),\qquad
+ \lambda_j(W)=\min\left(\frac{x}{(b')^q},\frac{ox}{M_jD_j(W)}\right).
+\]
+The following construction gives a child-local tuple law of density at most
+$D_j(W)$ relative to $\mu^{\otimes q}$. For every set of boosted mass
+$z$, the tuple hits the set with probability at least
+$H_q(z)=1-(1-z)^q$. Its hypotheses are $b'>1$, $0<w\le W<1$ and
+$b'W<1$, all checked here. In detail, the two density bounds come from
+independent boosted slots and from filling the highest old counts up to
+a cap. At cap $C$ the latter mean is
+$\min_{0\le k\le q}(k+C\mathbb E(J-k)_+)$, giving the displayed cap
+at mean $qb'W$. The filled count is below the boosted binomial in convex
+order as follows. Relative to the boosted binomial, the filled law has zero density below the cutoff, possibly partial density at the cutoff, and a decreasing likelihood ratio above it. Thus the difference is nonnegative on an interval and nonpositive on either side. Subtracting a chord of any convex test function through the two sign changes proves the comparison, since both laws have equal mass and mean. Thinning with probability $w/W$ preserves
+both domination and convex order. Sampling from the two strata
+conditional on this count gives the hit bound by convexity of
+$u^kv^{q-k}$ for stratum miss probabilities $u,v$. The construction
+also applies to slots split by a rank endpoint.
+
+Choose an admissible $j$ maximizing $\lambda_j(W)(c_j-\kappa)$ on the
+cell, with $\kappa=10^{-3}$. Let $\pi$ range over subprobabilities of
+density at most $F/h_i$. The reference at a node is a measure on the experts whose guesses agree with a fixed hidden demand. The score of a call is the integral of its log return against this measure. A call fails if its returned price has maximum surplus above the incoming threshold. We build one reference at the parent that pays the score from every allowed choice of child rank measure, even when different cells on the same probe lead to different states.
+
+\subsection{Domination and the local charge}
+At offset $\ell\ge1$ use an inherited reserve $I_\ell=ox^\ell$ times
+the current product tuple law. For a designated pivot born $k$ edges ahead,
+$0\le k<\ell$, add $P^i_{\ell,k}\mu_e$ times the same product for
+identity $e$, where
+\[
+ P^i_{\ell,0}=I_\ell F/h_i,\qquad
+ P^i_{\ell,k}=I_\ell F\beta^kG^{-i}U\quad(k\ge1).
+\]
+The current local law has mass $M_i$ and the hit guarantee above
+(independent slots at run entry). In every cell,
+$\lambda_j M_jD_j\le ox$, paying the child-local tuple. If a pivot is
+born now, its interval has rank measure at most $F\mu_e/h_i$.
+At deeper offsets $\lambda_j(b')^q\le x$ pays the tuple density
+change. For a yet unborn pivot its identity has density change at most
+$b'$, and
+\[
+ xb'P^j_{\ell-1,k}\le P^i_{\ell,k+1}.
+\]
+For $k=0$ this uses $G^j/h_j\le U$, and for $k>0$ it is an equality.
+These bounds are uniform in $j$. Integrating over the ranks giving an
+inherited pivot costs at most unit mass, and integrating over ranks giving
+birth to $e$ costs at most $F\mu_e/h_i$. Thus all transfers, on the
+true tuples \emph{with} their threshold descriptors, fit the same parent
+reserve. This allows the cell choices and permits $\pi$ to depend on the
+probe outcome.
+
+For the first offset and for all offsets respectively one can charge
+\[
+ R_{1i}=ox(1+F/h_i),\qquad
+ R_i=\frac{R_{1i}+oxFG^{-i}U\,\rho/(1-\rho)}{1-x}.
+ \tag{B}
+\]
+Indeed at every offset the inherited and immediate-birth coefficients
+sum to $ox^\ell(1+F/h_i)$. For $k\ge1$ the sum over $\ell>k$ of the
+remaining coefficient is $ox FG^{-i}U\rho^k/(1-x)$. Summing in $k$
+proves (B). This keeps the factor $1/h_i$ on immediate births even
+when the destination is many levels away. A finite run uses at most
+these masses, with later offsets bounded by $R_i-R_{1i}$.
+
+Write $a=\log(1+\eta)$, $u=-\log(1-\eta)$,
+$\nu=\log(1+10^{-12}\eta)$,
+$(L_0,L_D)=(-\log(1-s),-\log(1-S))$,
+$(J_0,J_D)=(-\log s,-\log S)$. Define
+\[
+ K_i'=r(M_i\nu+R_{1i}L_0+(R_i-R_{1i})L_D)+M_iJ_0+R_iJ_D .
+\]
+For $0\le z\le h_i$, let $V_i(z)$ be the largest integral of the chosen
+cell credits $\lambda_j(c_j-\kappa)$ over allowed subprobabilities on
+$(z,h_i]$. For the induction we need the following two inequalities in each state. The endpoint calculation below verifies both.
+\begin{align}
+ c_i+K_i' &< (r/2)\{M_i[(a+u)H_q(z)-u]+V_i(z)\},\label{charge}\\
+ c_i &>(M_i+R_i)\max(L_0,L_D)+\kappa .\label{floor}
+\end{align}
+The first inequality pays the charge for a failed call. The second bounds the loss on a successful call. To see their use,
+fix a consistent demand and suppose a child maximum surplus exceeds the
+incoming threshold. Take $z$ to be the mass whose posted surplus is
+at least that maximum. Figure~\ref{fig:rank-conditioning} shows the two rank intervals. A tuple hitting this set earns positive feedback,
+giving the local term of (\ref{charge}). Ranks above $z$ transfer a
+threshold strictly below the child maximum, hence transfer a failed-child
+charge. Apply the domination just proved to log returns shifted by their
+floor losses to be nonnegative. The resulting credit is at least $V_i(z)$
+after the cutoff allowance $\kappa$; for $z\ge h_i$ the endpoint local
+bound suffices. If the maximum is at most the incoming threshold,
+winning options have nonnegative feedback. A failing median has at least
+half its probes failing on one signed coordinate. Normalization, the
+shifts on every probe and exit smoothing cost at most $K_i'$. Thus
+(\ref{charge}) pays the failed-call charge $c_i$ and (\ref{floor})
+separates it from the worst floor loss in a successful call.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\small]
+\begin{scope}
+\fill[gray!18] (0,0) rectangle (1.35,1.65);
+\fill[gray!7] (1.35,0) rectangle (5,0.68);
+\draw[->] (0,0)--(5.4,0) node[right] {mass position};
+\draw[->] (0,0)--(0,2.05) node[above] {density};
+\draw[dashed,gray] (0,.95)--(5,.95);
+\draw[very thick] (0,1.65)--(1.35,1.65);
+\draw[very thick] (1.35,.68)--(5,.68);
+\draw[densely dotted] (1.35,0)--(1.35,1.65);
+\node[left] at (0,1.65) {$b'$};
+\node[left] at (0,.95) {$1$};
+\node[above] at (3.55,.68) {$(1-b'w)/(1-w)$};
+\node[below] at (0,0) {$0$};
+\node[below] at (1.35,0) {$w$};
+\node[below] at (5,0) {$1$};
+\node[align=center,text width=57mm] at (2.5,-.85)
+ {Conditional density of the child law};
+\end{scope}
+\begin{scope}[xshift=8.2cm]
+\fill[gray!25] (1.45,.55) rectangle (4.5,.95);
+\draw[thick] (0,.75)--(4.5,.75);
+\foreach \x in {0,1.45,4.5} {\draw (\x,.62)--(\x,.88);}
+\node[below] at (0,.55) {$0$};
+\node[below] at (1.45,.55) {$z$};
+\node[below] at (4.5,.55) {$h_i$};
+\node[above,align=center] at (.7,1) {no transfer};
+\node[above,align=center] at (3,1) {child fails};
+\node[align=center,text width=49mm] at (2.25,-.85)
+ {Possible pivot ranks when $0<z<h_i$};
+\end{scope}
+\end{tikzpicture}
+\caption{Rank conditioning within one run, for an incoming threshold
+strictly below the child's maximum surplus. Left: boosting the initial
+rank interval $[0,w]$ preserves total slot mass by reducing the density
+on its complement. Right: $z$ is the mass of slots whose posted surplus
+is at least the child's maximum. For $w>z$ the raised threshold is still
+below that maximum, so a failed-child charge can be transferred. The
+shaded interval shows the available ranks; the proof may use only
+part of its capacity. The child invocation is the same for all ranks.}
+\label{fig:rank-conditioning}
+\end{figure}
+
+At the leaf, a violating slot must have had posted surplus strictly
+above the outgoing threshold on at least half the total $\log B$ weight
+(by the weighted median and nondecreasing thresholds). It gets factor
+$b'$ at these levels and at least $b'/B$ elsewhere. On each run the
+$G^{j-i}$ factors telescope from starting state zero to a nonnegative
+final state. Its initial mass at least $1/(2N)$ would grow by at least
+$\prod A>4N$, impossible. This supplies the terminal case.
+
+\subsection{Transport, boundaries and truncation}
+Let $v$ be a destination arity, $q_t\ge v$ the arities along a path
+to it, and $D_*=O(\log(2N))$ the total depth. Fix a path of transitions. On inherited tuples of length $v$, the
+edge factor is at most $x(b')^{v-q_t}$; on tuples with the identity
+of a future pivot it is at most $x(b')^{1+v-q_t}$. Over a constant-type
+stretch of $\ell$ edges, the respective bounds are
+$(x\beta^z)^\ell G^{z(i_{\rm end}-i_{\rm start})}$ for
+$z=v-q_t$ or $z=1+v-q_t$. This holds even after maximizing over possible
+states, since the endpoint factor is bounded by $G^{|z|K}$.
+A birth splits at most one stretch and contributes a bounded density.
+Consequently the total mass is bounded by
+\[
+ U_{\rm rel}=C(1+D_*)^2\prod_t\rho_t\beta_t^{v-q_t}.
+ \tag{C}
+\]
+Here and below a constant per run is harmless since the entire list is
+fixed.
+
+For LP we can also count the individual tuples. At a destination
+there are at most $(2N)^{v+1}$ tuples with a designated pivot identity,
+per possible birth level. Start with a constant cap per atom at the
+local and first-offset reserves. On subsequent edges, integration on
+any fixed atom has total rank measure at most one. Its cap transports
+with multiplier $\lambda_j\le x/(b')^{q_t}$, including on the edge
+assigning its specified pivot. Maximizing on state paths again telescopes
+on each run. This yields
+\[
+ U_{\rm abs}=C'(1+D_*)^2(2N)^{v+1}\prod_t\rho_t\beta_t^{-q_t-1}.
+ \tag{D}
+\]
+Take the atomwise minimum recursively with the old dominating
+measure at deep offsets. Both caps dominate the same nonnegative
+transferred child measure. The local and first-offset transfers and
+the charge in (\ref{charge}) therefore persist, and the floor and exit
+losses can only decrease. This checks the atom-bound hypotheses for our
+choice among several outgoing states.
+
+\begin{lemma}[Changing arity with shared weights]
+Fix a finite ordered list of runs of nonincreasing arities satisfying \eqref{charge} and \eqref{floor}. At each boundary one can choose a constant odd repetition count so that the entry of every run has a positive gap between its failed-call charge and its worst floor loss. The choices are independent of the run depths.
+\end{lemma}
+\begin{proof}
+Insert an upper boundary call with the arity, incoming tuple law, learning rate, probe count and return parameters of the upper run. Its $r$ probes price and update their local experts as usual. Each probe obtains its child price from a repetition frame. This frame passes the unchanged threshold and slot law to $m_0$ successive lower entries, each starting in proof state zero. It keeps the lower weights from one entry to the next and reports their coordinatewise median. To each lower class it returns $(1+P)/2$, where $P$ is that class's product of factors on these entries. The upper call applies these returned factors and uses its usual affine returns $1-s+sP$ and $1-S+SP$ on exit. The upper boundary price is used for feedback only. Neither added frame creates a pivot or contributes a price to the leaf median.
+
+Proceed upwards from the last run. Suppose the lower entry has reference mass at most $U_0$, failed charge $c$ and worst loss $a_0<c$. The same reference applies to all repetitions, since their incoming slot law and threshold agree. If the repetition median fails, at least half the entries fail on a common signed coordinate. Integrating $\log((1+P)/2)\ge\log P-\log 2$ gives score at least $m_0(c-a_0)/2-U_0\log 2$. On every outcome the floor gives score at least $-U_0\log 2$.
+
+Give the lower reference mass multiplier $\theta>0$ in the upper boundary call. At $\ell$ levels above the boundary, this increases the reserve by $O((1+\ell)\rho^\ell\theta U_0)$ within that run, by the path estimate and the possible birth levels. Thus a sufficiently small fixed rational $\theta$ fits all added floor and exit costs within the strict upper margins. On failure of the upper median at least $r/2$ repetition frames fail. Their contribution contains the positive term $\theta r m_0(c-a_0)/4$. All other costs are bounded independently of $m_0$: the upper call has only $r$ local updates, each with bounded log loss, and the repetition and upper exit floors are fixed. Choose $m_0$ odd and large enough to cover these costs and the largest required upper charge. There are finitely many boundaries. The construction leaves a common positive margin for truncation.
+\end{proof}
+
+\begin{lemma}[Epochs at a shared root]
+With the preceding boundary choices, $O(1+B_0)$ root trials suffice. Each activation class can restart according to its upper bound on root reference mass.
+\end{lemma}
+\begin{proof}
+Restart each activation class on a public clock. Use the mass bound $U_{\rm rel}$ for fixed points and
+$\min(U_{\rm rel},U_{\rm abs})$ for LP. Take an odd number $T_0$ of root trials proportional to $1+B_0$. For a class of root mass bound $U_0'$
+use epochs of length $\min(T_0,\max(1,\lceil T_0 D_* U_0'\rceil))$.
+One may also cap the public bound by the uniform bound on the total mass. For a fixed hidden demand, let $w$ be the root reference mass on this class. One epoch contributes at most $w B_0$ to the score, since its weights restart at one and no expert can end with more than the total initial wealth. The first epochs cost $O(B_0)$ in total because the root has bounded reference mass. If an epoch length is below $T_0$, the number of extra epochs is at most $T_0$ divided by that length. Since $w\le U_0'$, their charge is $O(B_0/D_*)$ per class. There are $O(D_*)$ classes, one for each activation level. The live log-increase bound is $O(1+B_0+T_0+D_*)$ by the
+wealth cap and completed-sibling floors. Use the cutoff through the first
+nonretaining parent, retaining while the public mass bound times this
+live bound is at least a small fixed $\xi/(1+D_*)$. For each of $O(D_*)$ possible destinations, the first omitted transfer has positive score $O(\xi/(1+D_*))$, allowing a fixed factor for a one-level shift in the cutoff. Taking $\xi$ below the least of the finitely many ordinary and boundary margins pays for all discarded scores. If the root median fails on a signed coordinate, at least half its trials fail. Writing $c>a_0$ for the root failed charge and loss floor after truncation, their combined score is at least $T_0(c-a_0)/2$. Choosing the trial constant so this exceeds the $O(B_0)$ epoch bound proves success. This proves correctness for each consistent hypothesis.
+The slot and atom estimates were for arbitrary fixed such hypotheses,
+and the implementation uses only public clocks and label responses.
+\end{proof}
+
+\subsection{Full cost}
+Parametrize the path by cumulative share $s'$. Write $P(s')$ for
+accumulated branch exponent, of slope $\log r/\log A$, and $P_f$ for
+its terminal value. Fix a destination arity $v$ and put $e=4$ for LP,
+$e=1$ for fixed points. The cumulative decays $Y_1,Y_2$ for (C) and (D)
+have respective slopes
+\[
+ a_t+(q_t-v)g_t,\qquad a_t+(q_t+1)g_t,\qquad
+ a_t=-\log\rho_t/\log A_t,\quad g_t=\log\beta_t/\log A_t .
+\]
+With $E_1=e$, $E_2=e+v+1$, define
+\[
+ s_i=Y_i^{-1}(\max(0,Y_i(s')-E_i)),\qquad
+ H_i=P(s')-P(s_i)+\max(0,E_i-Y_i(s')).
+\]
+In these formulas $N^{H_i}$ bounds the number of events in a retained history, up to polylogarithmic factors. The branch difference counts the retained ancestor suffix, and
+the positive part pays for root trials sharing the epoch. The extra
+$v+1$ pays for the number of atoms in (D). Depth rounding, fixed
+boundary repetitions, and polynomial factors in $D_*$ contribute at
+most polylogarithmic overhead (every decay is strictly positive).
+Set $X=P(s')$, $H=H_1$ for fixed points and $H=\min(H_1,H_2)$ for LP.
+
+For LP there are $\softO(N^{X+6})$ visits across trials and recovery attempts, since~\eqref{lp:attempts} bounds the number of attempts by $\softO(N^2)$ and each uses $\softO(N^4)$ trials, and $\softO(N^{v+1})$ tuple and pivot descriptions per level. Appendix~\ref{app:hierarchy} updates one description of history length $h$ in $\softO((1+h)^{v-1+10^{-4}})$ sequential operations. Consequently the history exponent is
+\[
+ X+v+7+\left(v-1+10^{-4}\right)H .
+\]
+The remaining exponents are $X+6+\min\{2v+4,\max(v+7,13)\}$ for the optimizer, $X+v+11$ for thresholds, $P_f+16$ for calibration, and $50$ for setup. For each of the $\softO(N^{v+1})$ descriptors, threshold preparation costs $\softO(N^4)$ per visit. Each calibrated proposal requires $\softO(N^2)$ minor requests at $\softO(N^8)$ per request, and Lemma~\ref{lp:compression-cost} bounds setup by $\softO(N^{50})$. For the optimizer, Lemma~\ref{lem:sequential-market} costs $\softO(N^2B(K+N)+N^5B^2)$ on a list of length $K$ with bit bound $B=\softO(N^4)$. We may also use the following flow implementation.
+
+Let $K=\softO(N^{v+1})$ be the finite list length. In the network of Section~\ref{sec:flow-market} the number of arcs and vertices is $O(K+N)$. Its token supplies are integral and have total $O(NK)$, allowing the common denominator of the anchor weights. Starting from zero flow, connect supplies and demands to a supersource and supersink. Augment along a minimum-cost residual path until all supplies have been sent. Initially the forward network is acyclic. Shortest-path potentials keep all residual reduced costs nonnegative after each augmentation, proving optimality at each attained flow value. Each augmentation sends at least one token. A simple residual path has $O(N)$ arcs: upon deleting the slot vertices, the outside vertex and the two terminals, only isolated expert copies remain. Hence $O(N)$ Bellman--Ford passes suffice, each implemented by sorting relaxed arcs by head and merging vertex labels. Breaking distance ties by path length also recovers a shortest simple augmenting path in $O(N)$ such passes. The $O(NK)$ augmentations cost $\softO(N^2K(K+N))$, giving exponent $2v+4$. Price recovery uses one more shortest-path computation on the literal vertices. All path lengths are sums of polynomially many integer grid units, which also bounds the unreduced heights. The other alternative uses polynomial-height rational arithmetic as in Lemma~\ref{lem:sequential-market}. Exact preprocessing and certificate recovery add $O((m+n+2)^9)$.
+
+For fixed points, provisionally charge $N$ trials. Appendix~\ref{app:projections} shares comparisons among descriptors at the same epoch and uses positive quadrature on the price grid. With $\zeta=10^{-6}$ its history exponent is
+\[
+ X+v+2+(v-1+v\zeta)H.
+\]
+Threshold preparation and query traffic fit within $X+v+4$. For clarity, with the finite optimizer exactly as in Lemma~\ref{lem:finite-market}, its cost fits $X+v+4+\xi$ for $\xi=10^{-5}$: use exponent parameter $\xi/(v+1)$ on $\softO(N^{v+1})$ terms. We charge this surcharge even if another term is larger. Replacing the provisional $N$ trials by $O(L)$ multiplies the bound by $L/N$. There is one original evaluation per label, so $\softO(LN^{P_f})$ evaluations suffice.
+The schedules control the ordinary branch factors between trials.
+
+\subsection{Exact finite verification}
+The certificate files and checkers are available at \url{https://github.com/TlatoaniHJ/linear-programming-bounds}. The reproduction command is \texttt{python3 check.py} in \path{certificates/transport}. This checks the original rows and the two single-root schedules with integer fractions. Run \texttt{python3 envelopes/check.py} for the five additional rows and \texttt{python3 suffix.py} for the grouped schedule.
+For each of the 26 parameter rows, \texttt{rank\_check.py} enumerates all
+admissible states at each cell, selects the largest credit and rounds
+it down, and rounds the capacity $F/m_c$ down, on a $10^{-35}$ grid.
+For a suffix at a cell endpoint it fills cells of largest credit first
+until the unit budget or all capacities are exhausted. This delivers a
+feasible lower bound on $V_i(z)$. For intermediate $z$ the capacity of
+the partly available cell varies affinely. Interpolating the two
+endpoint allocations yields feasible cell masses, realized by constant
+density over each available portion. Thus $V_i$ dominates the chord
+of the endpoint bounds. The local hit function is concave, proving
+(\ref{charge}) throughout each cell. The program checks (\ref{floor})
+separately. Logarithms use reduction to $1\le y\le2$ and 42 terms
+of the series for $2\operatorname{atanh}((y-1)/(y+1))$, with remainder
+at most $2t^{85}/[85(1-t^2)]$ at $t=(y-1)/(y+1)$.
+
+The ledger checker verifies positive shares summing to more than one
+and nonincreasing arity. It rounds branch slopes up and both nonnegative
+decay contributions down to multiples of $10^{-6}$. At fixed share
+coordinates this increases the cumulative visits and can only lengthen
+the retained suffix and increase its root remainder. In each run the
+only history breakpoints occur at its ends or where a previous decay
+boundary plus the budget is reached. On each resulting interval both
+histories are affine in branch log. Insert their interior crossing if
+present. Testing the resulting endpoints bounds every ledger row.
+The rational comparisons give
+\[
+\begin{array}{lrr}
+ \toprule &\text{runs}&\text{maximum ledger row}\\\midrule
+ \text{LP}&83&<60.70\\
+ \text{fixed point}&172&<40.966\\\bottomrule
+\end{array}
+\qquad P_{f,\mathrm{fixed\ point}}<34.282 .
+\]
+The fixed-point maximum includes the optimizer surcharge. Absorb the fixed polylogarithms into the strict margins. The LP cost is
+$O((m+1)^{60.71}+(m+n+2)^9)$. Fixed-point work is $O(LN^{39.967})$,
+equivalently $O(n^{39.967}L+L^{40.967})$, with $O(L(n+L)^{34.29})$
+evaluations. These bounds hold for the same fixed-point schedule.

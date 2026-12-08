@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite the paper."
+title: "Explicit Polynomial Bounds for Linear Programming and Maximum-Norm Fixed Points"
+authors:
+  - family-names: Hajiaghayi
+    given-names: Mohammad
+    affiliation: "University of Maryland, College Park"
+  - family-names: Mittal
+    given-names: Danny
+    affiliation: "University of Maryland, College Park"
+date-released: 2026-12-08
+repository-code: "https://github.com/TlatoaniHJ/linear-programming-bounds"
+license: [CC-BY-4.0, MIT]
+type: article

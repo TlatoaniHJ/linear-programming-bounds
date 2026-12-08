@@ -1,0 +1,40 @@
+\section{Grouping runs at fresh roots}\label{sec:combined}
+The shared-root analysis also permits intermediate restarts. By placing them at selected run boundaries, we can bound a retained history using just the rows since the last restart.
+\begin{theorem}\label{thm:combined}
+Under the hypotheses of Theorem~\ref{thm:fp-main}, a deterministic algorithm locates the fixed point to accuracy $2^{-k}$ using $O(d^{29.67}L_d^{27.88})$ external bit work. Each query uses $b+k+4$ fractional bits per coordinate.
+\end{theorem}
+\begin{proof}
+Write $L=L_d$. Let $N_q$ denote the arity-$q$ row in Appendix~\ref{app:envelopes}. Other identifiers denote rows of \path{adaptive_rows}. Use the following groups in order. Each row is one run, whose depth is chosen by Lemma~\ref{lem:fp-suffix}. The table gives rational upper bounds for the powers of $L$ in the endpoint costs, in the same order as the rows.
+\begin{center}
+\begin{tabular}{cll}\toprule Group & Rows & Precision overheads\\\midrule
+1 & $N_6$ & 239.713\\
+2 & 3604 & 163.246\\
+3 & 3713, $N_5$ & 77.532, 67.927\\
+4 & 3612 & 39.630\\
+5 & 3700, $N_4$ & 27.976, 19.186\\
+6 & 3600, $N_3$, $N_2$ & 15.030, 11.646, 8.937\\\bottomrule
+\end{tabular}
+\end{center}
+
+Within a group use a single root, with the constant-repetition boundaries of Section~\ref{sec:transport}. Appendix~\ref{app:envelopes} verifies the same boundary condition for the $N_q$ rows. For a fixed point the log wealth budget is $O(L)$, so each group root takes $O(L)$ trials. At a group change invoke a fresh root by keeping the incoming threshold, slot law and ancestral proposals, starting the local state at zero, and returning unit factors to the upper accounts. The last group has the usual leaf guarantee from the total expansion and the median over the whole ancestral path. Working backwards, each lower group therefore solves its incoming threshold, which is the terminal guarantee needed by the preceding group's charge proof. There are at most six amplifications on a path. If the adaptive suffix starts inside a group, amplify its first executed row as the group root. Removing a prefix can only reduce the bounds below. Boundary constants can be chosen for each of the finitely many possible suffixes.
+
+\paragraph{History within one group.} Fix a destination row of arity $q$. For an earlier or current row $i$ in this group, write $v_i,r_i,\rho_i,\beta_i$ for its arity, branching, decay and state-independent boost factor. One ordinary level consumes at least $\delta_i=-\log\rho_i+(v_i-q)\log\beta_i>0$ units of relative decay in the public history bound, and generates $\log r_i$ units of log branch count. Define
+\[
+ h=\max\left(1,\max_{i}\frac{\log r_i}{\delta_i}\right),
+\]
+where the maximum extends only through the destination. Then a retained history at the destination has size $\softO(L^h)$. Indeed, use the relative-mass cutoff and root epochs of Section~\ref{sec:transport}, with decay budget $\log L$ before logarithmic slack. If the path back to the group root consumes at least that budget, its retained suffix has log branch count at most $h\log L$. Otherwise let $u$ be the path's total decay. Its log branch count is at most $hu$ and the epoch contributes at most $\log L-u$ additional log trials. Their sum is at most $h\log L$ since $h\ge1$. Fixed boundary calls, the last cutoff edge and logarithmic slack change the history bound only by polylogarithmic factors. Earlier groups contribute outer invocations and ancestral proposals, and their histories restart at the group boundary.
+
+\paragraph{Work.} For a destination in group $g$, the number of visits is at most its cumulative ordinary branch product times $\softO(L^g)$. Theorem~\ref{thm:history-engine} charges $\softO(L(1+H)^{q-1}+(1+H)^{q-1+q/1000}+L)$ for history length $H$, per descriptor and event. Charge $\softO(d^{q+1})$ descriptors and allow $\softO(d^{q+1+\xi}L^2)$ for the optimizer, with $\xi=10^{-5}$ as in Section~\ref{sec:transport}. Query traffic fits this bound. Thus the endpoint work is at most its branch product times $\softO(d^{q+1+\xi} L^a)$ for
+\[
+ a\ \ge\ g+\max\{2,\ 1+(q-1)h,\ (q-1+q/1000)h\}.
+\]
+The table rounds each such exponent upward. This estimate also covers the constant number of exceptional frames per boundary, using the upper row for the upper boundary market and the lower row for the repeated lower entry.
+
+\paragraph{Balancing endpoints.} Write $p_j=\log r_j/\log A_j$ for the branch density of row $j$, where $A_j=\sqrt{B_j}/(1+(B_j-1)d_j)$ for boost $B_j$ and rank cutoff $d_j$. The $p_j$ strictly increase, while the arities $q_j$ and precision overheads $a_j$ are nonincreasing. Lemma~\ref{lem:fp-suffix} applies with expansion $4d$ and endpoint overhead $(q_j+1+\xi)\log(4d)+a_j\log L$. The resulting exponents before absorbing logarithms are
+\[
+ D=q_1+1+\xi+p_1\left(1-\sum_{j>1}\frac{q_{j-1}-q_j}{p_j}\right),
+ \qquad E=a_1-p_1\sum_{j>1}\frac{a_{j-1}-a_j}{p_j}.
+\]
+Repeated arities contribute zero to the dimension sum and can contribute a strict decrease to the precision overhead. The checker \path{certificates/transport/suffix.py} reads both original parameter files and verifies the table, monotonicity and $D<29.66622$, $E<27.875$ with rational logarithm enclosures. Rounding depths as in the suffix lemma costs a constant factor. The strict exponent margins absorb the polylogarithmic factors.
+\end{proof}
+Together with the shared-root estimate of Section~\ref{sec:transport}, this proves Theorem~\ref{thm:fp-main}. To choose the smaller bound, raise both expressions to the thousandth power and compare integers of $O(\log(d+L_d))$ bits.

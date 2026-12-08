@@ -1,0 +1,2779 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype,booktabs,array,longtable,enumitem}
+\usepackage{graphicx,tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{float,flafter}
+\floatstyle{ruled}
+\newfloat{algorithm}{tbp}{loa}
+\floatname{algorithm}{Algorithm}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{bookmark}
+\usepackage{needspace}
+\hypersetup{pdftitle={Explicit Polynomial Bounds for Linear Programming and Maximum-Norm Fixed Points},pdfauthor={Mohammad Hajiaghayi and Danny Mittal}}
+\setlength{\emergencystretch}{2em}
+\setlength{\parskip}{2pt}
+\setlength{\abovedisplayskip}{8pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{8pt plus 2pt minus 2pt}
+\setlength{\abovedisplayshortskip}{3pt plus 1pt minus 1pt}
+\setlength{\belowdisplayshortskip}{5pt plus 2pt minus 1pt}
+\setlength{\textfloatsep}{12pt plus 2pt minus 3pt}
+\setlength{\intextsep}{12pt plus 2pt minus 3pt}
+\setlist{topsep=4pt,itemsep=1.5pt,parsep=0pt}
+\raggedbottom
+\widowpenalty=7000
+\clubpenalty=7000
+\displaywidowpenalty=7000
+\postdisplaypenalty=10000
+\AtBeginDocument{\fontsize{10.95}{13.2}\selectfont}
+\renewenvironment{abstract}{\begin{list}{}{\setlength{\leftmargin}{.05\textwidth}\setlength{\rightmargin}{.05\textwidth}}\item[]\begin{center}\textbf{Abstract}\end{center}}{\end{list}}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{claim}[theorem]{Claim}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\numberwithin{equation}{section}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Q}{\mathbb Q}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\RR}{\mathbb R}
+\newcommand{\QQ}{\mathbb Q}
+\newcommand{\ZZ}{\mathbb Z}
+\newcommand{\EE}{\mathbb E}
+\newcommand{\softO}{\widetilde O}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\sgn}{\operatorname{sgn}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\poly}{\operatorname{poly}}
+\newcommand{\Slots}{\mathcal S}
+\title{\bfseries Explicit Polynomial Bounds for Linear Programming\\
+and Maximum-Norm Fixed Points}
+\author{Mohammad Hajiaghayi\\
+University of Maryland, College Park\\
+\texttt{hajiagha@umd.edu}
+\and Danny Mittal\\
+University of Maryland, College Park\\
+\texttt{dannymittal@gmail.com}}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+Strongly polynomial linear programming and polynomial-time computation
+of fixed points of maximum-norm contractions connect numerical
+optimization to several longstanding questions in game solving.
+OpenAI's November 2026 framework establishes both results without
+specifying the degrees of the resulting polynomials. For linear
+programming, a direct accounting of the price search with OpenAI's
+parameters gives a polynomial upper bound of degree in the hundreds.
+By refining the search and its implementation, we obtain a bound of
+$O((m+1)^{60.71}+(m+n+2)^9)$ charged operations for $m$ inequalities
+and $n$ variables, with exact optimality,
+unboundedness, or infeasibility certificates and polynomial rational
+heights. For a maximum-norm contraction in dimension $d$, with gap at
+least $2^{-b}$ and requested location error $2^{-k}$, let
+$L=2+b+k+\lceil\log_2(d+2)\rceil$. We obtain external bit work
+\[
+ O\!\left(\min\left\{d^{29.67}L^{27.88},\ L(d+L)^{39.967}\right\}\right),
+\]
+including oracle communication.
+The map's evaluation work is additional. For polylogarithmic $L$, the
+dimension exponent is $29.67$ up to logarithmic factors. For $L=\Theta(d)$,
+the total degree is $40.967$. The common construction uses
+relative integer guesses, small finite markets, and recursion schedules
+that place larger expert descriptions at shallower depths. For linear
+programming, anisotropic sign compression and exact certificate recovery
+close the strongly polynomial accounting. For fixed points, state-dependent bounds on the weight transferred at a pivot
+determine how much price history to retain. Sharing trials across arities
+improves the total degree, while restarting between selected runs improves
+the dimension exponent. We also explain the polynomial
+consequences for simple stochastic, mean-payoff, and parity games, and
+the related problems identified by Soleymani and Farina.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+
+The difference between polynomial time and strongly polynomial time
+is a question about what an optimization algorithm must learn from
+numerical data. A rational linear program may have a short list of
+constraints but coefficients with arbitrarily long encodings. The
+ellipsoid method makes the total binary input length polynomially
+manageable~\cite{khachiyan1980,gls1981}. A strongly polynomial algorithm
+must additionally bound its number of arithmetic operations using only
+the numbers of constraints and variables, while keeping intermediate
+rationals polynomially short. The general problem is Smale's ninth problem. The November 24, 2026
+OpenAI preprint gives a strongly polynomial algorithm~\cite{openai2026}. The same preprint gives polynomial-time
+approximation of fixed points of maximum-norm contractions, with
+logarithmic dependence on the inverse contraction gap.
+
+These two results share a method, not merely a source. Both reduce
+to finding prices from signs that are reliable only at coordinates
+of largest violation. A recursive learning procedure amplifies this
+limited feedback. Its apparent simplicity hides substantial work:
+every proposal requires optimization over an enormous implicit
+collection of experts, and the distribution on those experts depends
+on the preceding recursive history. The source proves that these
+operations can be implemented in polynomial time. It does not state
+a numerical degree for either complete algorithm.
+
+\paragraph{Our contribution.}
+We make these degrees explicit and reduce them by analyzing the
+search, its representation, and its numerical requirements together.
+For linear programming, the large exponent in a direct analysis of
+OpenAI's algorithm comes from two costs that compound. The demand range
+in the original calibration bounds the number of price proposals, and
+the cost of optimizing each market grows with the history of earlier
+proposals. Section~\ref{lp:reference-bound} works out this dependence
+for an implementation using the calibration, market parameters, and
+price selection rule of OpenAI~\cite{openai2026}. We reduce the demand
+range and the work per proposal, obtaining
+$O((m+1)^{60.71}+(m+n+2)^9)$ charged operations for a linear program
+with $m$ inequalities and $n$ variables.
+
+For a contraction in dimension $d$, let $b$ bound the binary
+logarithm of the inverse contraction gap and let $k$ specify
+the requested binary location accuracy. Define
+$L_d:=2+b+k+\lceil\log_2(d+2)\rceil$, which combines those parameters
+with the coordinate-index length. Table~\ref{tab:tradeoff} gives the
+bounds for two schedules. This counts external bit work on a finite-word
+random-access machine, including all query and answer bits. An
+implemented evaluator contributes its own running time. Giving
+both exponents makes the improvement meaningful when the
+contraction gap or requested error is very small.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Schedule & External bit work & Degree when $L_d=\Theta(d)$\\
+\midrule
+Grouped roots & $O(d^{29.67}L_d^{27.88})$ & $57.55$\\
+Shared root & $O(L_d(d+L_d)^{39.967})$ & $40.967$\\
+\bottomrule
+\end{tabular}
+\caption{Work to locate the fixed point to accuracy $2^{-k}$. The grouped schedule selects a suffix of a fixed list of runs and starts new root trials at the indicated group boundaries in Section~\ref{sec:combined}. The shared-root schedule keeps a single set of root trials across all arities.}\label{tab:tradeoff}
+\end{table}
+
+\paragraph{The common idea.}
+The polynomial degree is driven by two competing choices. More
+guessed coordinates per expert improve the amplification of
+feedback, but increase the dimension of the arrangement needed
+to maintain the experts' weights. Using the same choice at every
+depth pays the expensive representation at the numerous deepest
+calls. We instead decrease the number of guesses with depth and
+balance all endpoint costs. Relative demands remove a redundant
+guess coordinate; exact cells preserve past correlations; small
+finite measures suffice for each current market. The LP analysis
+also compresses logarithmic comparisons in unequal coordinate
+ranges. The fixed-point analysis additionally couples the weights
+of sampled coordinates to the rank selecting the next threshold.
+This makes the charge for a failed recursive call substantially
+more precise.
+
+\paragraph{Why these quantitative bounds matter.}
+An explicit degree turns a qualitative polynomial algorithm into
+a sequence of mathematical costs that can be compared and
+improved. Here the analysis identifies which costs arise from
+geometry, which from learning, and which from exact numerical
+recovery. It also shows that the two applications benefit from
+different implementations of the same price interface. Their
+importance extends to games: the contraction framework supports
+polynomial algorithms for simple stochastic games and, through
+established reductions, stochastic mean-payoff and parity games.
+Soleymani and Farina's quasipolynomial contraction algorithm
+describes this reduction hierarchy~\cite{SoleymaniFarina2026};
+OpenAI's polynomial theorem already makes it polynomial.
+Our contribution is the explicit quantitative implementation,
+with the models and precision costs retained. For contractions the grouped-root bound gives the smaller dimension exponent
+at polylogarithmic precision length, and the shared-root bound gives the
+smaller total degree at linear precision length.
+
+\section{Results and computational models}\label{sec:results}
+
+We use two computation models because the inputs themselves differ.
+For linear programming, a scalar is available through exact addition,
+subtraction, multiplication, division by a nonzero scalar, comparison,
+and copying. Discrete control is charged at bit cost, and large
+collections are traversed sequentially. The only fixed scalar constants
+needed are rational and can be constructed from zero and one. For
+rational input, intermediate reduced fractions have polynomial
+binary length; the implementation also preserves polynomial lengths
+for the stated unreduced numerator--denominator representation.
+
+For fixed points, coordinates and oracle messages are explicit dyadic
+strings. A finite-word random-access machine is allowed; arithmetic,
+copies, and messages are charged by their finite lengths. Random
+access in this result is not used as a free replacement for the
+sequential accounting in the LP result. Both algorithms are deterministic.
+All logarithms without a base subscript are natural logarithms.
+The notation $\widetilde O$ suppresses fixed powers of logarithms
+of the displayed parameters. Constants may depend on a fixed
+arity, a fixed market accuracy, or a fixed positive exponent
+slack, but never on the input dimensions or coefficient magnitudes.
+
+\subsection{Linear programming}
+
+Let $m,n$ be the numbers of inequalities and variables, and let
+$A,b,c$ be the explicit real matrix, right-hand side, and objective
+vector of the linear program
+\[
+       \max\{c^\top x:Ax\le b\},\qquad
+       A\in\mathbb R^{m\times n},\quad
+       b\in\mathbb R^m,\quad c\in\mathbb R^n.
+\]
+The inequality specifies feasibility; the dimensions specify the
+input representation. The exact alternatives below are the
+certificate alternatives in the source framework.
+
+\begin{theorem}[Explicit strongly polynomial linear programming]
+\label{thm:lp-main}
+There is a deterministic algorithm for this linear program using
+$O((m+1)^{60.71}+(m+n+2)^9)$ charged operations in the preceding
+model. It returns a strictly complementary optimal primal--dual
+pair, a feasible point and an improving feasible ray, or a Farkas
+infeasibility certificate supported on at most one plus the rank
+of $A$, as appropriate. Its intermediate rational heights are
+polynomial in the rational input length, including the unreduced
+integer-pair implementation.
+\end{theorem}
+
+Sections~\ref{lp:section} and~\ref{lp:schedule} give the reduction and the exact recovery procedure. Section~\ref{sec:transport} bounds the cost of the price search used in the theorem. The largest certified cost exponent is below $60.70$; the difference to
+$60.71$ absorbs the remaining fixed logarithmic factors. The repeated
+search takes place in slack dimension linear in $m$, which
+explains the separated dependence on the original variable
+dimension. Exact preprocessing and recovery account for the
+second summand.
+
+\subsection{Contractive and nonexpansive maps}
+
+A maximum-norm contraction of the cube $[-1,1]^d$ is a self-map
+whose Lipschitz constant is strictly below one. The gap is one minus
+that constant. Let $b,k$ be nonnegative integers specifying a promised
+gap at least $2^{-b}$ and a location tolerance $2^{-k}$. The parameters
+$d,b,k$ are given in unary. At a dyadic query point and binary precision
+$s$, the evaluation oracle returns a point of the cube with $s$ fractional
+bits per coordinate and maximum-norm error at most $2^{-s}$. The precision
+length is $L_d$ as defined in the introduction.
+
+\begin{theorem}[Explicit maximum-norm fixed points]
+\label{thm:fp-main}
+There is a deterministic algorithm returning a point within
+$2^{-k}$ of the unique fixed point with external bit work
+bounded by $O(\min\{d^{29.67}L_d^{27.88},\ L_d(d+L_d)^{39.967}\})$. Every oracle request uses at most
+$b+k+4$ fractional bits per coordinate. Query construction and
+answer reading are included; internal evaluation work is additional.
+\end{theorem}
+
+Section~\ref{sec:transport} proves the shared-root bound, and Theorem~\ref{thm:combined} proves the grouped-root bound. The term \emph{location} refers
+to distance to the unique fixed point. For a nonexpansive map,
+whose Lipschitz constant is at most one, the corresponding
+polynomial guarantee bounds the residual, the maximum-norm
+distance between an output and its image. It need not locate
+a prescribed fixed point. Section~\ref{sec:fixedpoints}
+gives this reduction explicitly.
+
+\section{Our Approach and Techniques}\label{sec:techniques}
+
+This section explains the common mechanism and the changes that
+lower its cost. We use $N$ for the dimension of the price problem;
+it is a slack dimension for LP and the map dimension for fixed
+points. A price is a vector of $N$ real numbers. A hidden demand
+places a lower bound on a signed coordinate, meaning either a
+coordinate or its negative. Its surplus is demand minus signed
+price. At a query, only signs at coordinates of largest
+nonnegative surplus are guaranteed to point in the correct
+direction. We seek prices satisfying every demand compatible
+with all replies. This formulation is common to OpenAI's two
+algorithms~\cite[Sections 4--6 and 8]{openai2026}.
+
+\subsection{A common learning procedure}
+
+\paragraph{A market converts failed guesses into progress.}
+An expert proposes demands on a fixed number of signed
+coordinates. Its utility is the largest proposed surplus or
+zero, whichever is greater. Choose prices minimizing the
+wealth-weighted sum of these utilities. At a minimizer, moving
+in any feedback direction cannot decrease the objective.
+Equivalently, the weighted sum of the experts' least payoffs
+at maximizing options is nonpositive. Multiplicative updates
+therefore control total wealth, while an expert that repeatedly
+identifies a violated consistent demand gains wealth. Taking
+medians converts a majority of successful proposals into one
+price satisfying every consistent demand.
+
+One expert for each complete hypothesis gives a transparent
+argument with an exponentially large implementation. The
+recursive algorithm instead gives each expert a constant-size
+tuple of guesses. A recursive child transforms the sparse
+extremal feedback into correct feedback on a larger fraction
+of a suitable distribution on coordinates. Failure in the
+child supplies compensating return on the weight invested
+there. The analysis consequently combines local gains with
+returns from later activation classes. The distributions
+used to prove this are witnesses, not unknown quantities
+that the algorithm must compute.
+
+\paragraph{The representation must remember the actual history.}
+Let $q$ denote an expert's number of guessed coordinates.
+A threshold inherited from an earlier proposal is described
+by its depth and pivot coordinate. Subtracting the pivot
+demand from the tuple demands leaves exactly $q$ integer
+relative guesses. All comparisons among their utilities
+are differences of these guesses or comparisons with zero.
+Thus their complete recorded history partitions a fixed
+$q$-dimensional box into difference cells. The expert weights
+are constant on these cells.
+
+This reduction in dimension is useful at every later stage:
+counting integer guesses, identifying ties, evaluating gains,
+and building a small finite market. We retain the original
+relative guesses and each genuine pivot description. A
+summary of current bids cannot generally reconstruct the
+weights after another history-dependent update. Our finite
+summaries are used only for current market optimization;
+the underlying cells retain the full distribution.
+
+\paragraph{Pay only for retained recursive dependence.}
+For a later activation class, its mass in the analysis
+decreases geometrically with its distance from the current
+node. Positive returned log gains have a public polynomial
+bound. Their product bounds the total charge lost by omitting
+a sufficiently distant class. Hence every class needs only
+a bounded window of its actual history. The window is
+chosen from public parameters before any labels are read.
+The first nonretaining parent, including all its retaining
+children, determines an interval on which weights must be
+maintained together. This accounting avoids both discarding
+needed correlations and charging a complete ancient history
+at every new proposal.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[>=Latex,
+ box/.style={draw,rounded corners=1.5pt,align=center,text width=43mm,minimum height=11mm,font=\small},
+ node distance=9mm and 11mm]
+\node[box] (lp) {Linear programming\\exact circuit signs};
+\node[box,right=of lp] (fp) {Contractive maps\\rounded movement signs};
+\coordinate (middle) at ($(lp.south)!.5!(fp.south)$);
+\node[box,below=9mm of middle,text width=67mm] (price) {Common recursive price search\\relative guesses and retained histories};
+\node[box,below=of price,xshift=-32mm,text width=56mm] (seq) {Sequential cell traversal\\finite market by ellipsoid or flow};
+\node[box,below=of price,xshift=32mm,text width=56mm] (ram) {Dynamic updates of arrangement cells\\finite market by flow};
+\draw[->] (lp)--(price);
+\draw[->] (fp)--(price);
+\draw[->] (price)--(seq);
+\draw[->] (price)--(ram);
+\end{tikzpicture}
+\caption{The shared information interface and its two costed
+implementations. The LP implementation preserves exact-scalar
+and sequential accounting. The fixed-point implementation charges
+finite-word random access and oracle communication.}
+\label{fig:common-framework}
+\end{figure}
+
+\subsection{Making linear programming quantitative}
+
+The LP reduction asks for signs obtained from a matrix whose
+columns are scaled by the current prices. Those scales can
+have arbitrary real magnitudes. The source replaces
+logarithms of minor magnitudes by short surrogates preserving
+all comparisons needed by the calibration procedure. Such
+compression must be valid not only for minors already
+requested, but for every later minor that the correctness
+argument may use.
+
+\paragraph{Compress unequal coordinate ranges together.}
+In an intermediate sign-compression problem, let $t$ be the
+dimension of a real weight vector, and let $T_i$ bound the
+absolute value of the integer test coefficient in coordinate
+$i$. The set of tests is an integer box, and its side lengths
+may be very unequal. An adaptive sequence of lattice
+approximations removes the span of already resolved short
+comparisons. Charge each approximation denominator to the
+rank actually removed at that step. Determinants then
+telescope along the sequence, so the total height depends
+on the sum of logarithmic side lengths rather than repeatedly
+paying the largest side length in every coordinate.
+
+This matters for minor compression because the decoded
+coordinates have very different ranges: learned common
+scales and one residual are not interchangeable. The
+anisotropic estimate gives a logarithmic minor range of
+$\widetilde O(N^4)$. All coefficient tests are implemented
+by exact products and comparisons; there is no primitive
+for taking the logarithm or extracting the bits of an
+arbitrary real scalar. The resulting short-bit market
+problems can be solved by a conventional rational ellipsoid
+method. This use of a bit-polynomial LP subroutine is not
+circular: its input lengths have already been bounded by
+the dimension alone. To calibrate a label query, we combine bases for two smaller subspaces and choose pivots on their dyadic approximations. We request the original minors once for each row of the resulting basis. Across the recursion this takes $\softO(N^2)$ minor requests, giving $\softO(N^{10})$ work per query.
+
+\paragraph{Change arity where its costs change.}
+More guesses at a shallow level improve the amplification of feedback.
+Reducing the arity deeper in the recursion lowers the cost of the most
+frequent market computations. Equal arities can still use different
+numerical parameters. A history cutoff uses the product of level-specific
+decay factors. For LP we also bound the mass on each individual tuple.
+Multiplying by the number of possible tuples gives a second bound on
+the history that must be retained.
+
+For each phase the calculation counts the number of calls, the number
+of tuple and pivot descriptions, the length of the retained history,
+and the cost of its market. The resulting exponents are piecewise
+affine. In addition to the phase endpoints, we test the points where
+the retaining ancestor crosses a phase boundary or the two history
+bounds exchange order. Section~\ref{sec:transport} gives the rational
+certificate for these comparisons. For LP, a hierarchy of rank separators lets an update visit only the children of faces met by its comparison plane (Appendix~\ref{app:hierarchy}).
+
+\paragraph{Include exact recovery.}
+A price-search bound alone does not solve the original
+optimization problem. The LP reduction must identify the
+primal--dual sign partition and recover exact witnesses.
+We share compression across the restricted subspaces
+created during recovery, so these attempts belong to one
+controlled minor dictionary. The resulting costs retain
+strict complementarity, sparse infeasibility certificates,
+and feasible improving rays. The final calculation includes
+all attempts, their arithmetic, and their rational heights.
+An intentionally conservative setup bound already lies
+well below the dominant history cost, which simplifies
+the implementation proof without changing the main exponent.
+
+\subsection{Reducing the fixed-point exponent}
+
+\paragraph{Condition on the rank that can cause failure.}
+For fixed points, the input itself supplies a short binary
+precision scale, so the logarithmic-minor compression is
+unnecessary. We can improve the recursive probability
+argument more directly. At a proposal, order the supported
+coordinates by surplus and choose a pivot from a fixed
+initial interval of this probability mass. The child fails
+only when the chosen rank lies after the mass of coordinates
+whose surplus would certify its returned price.
+
+At a given rank, several changes to the slot distribution preserve the expansion needed at the leaves. We divide the rank interval into cells and choose, in each cell, the change that transfers the largest certified charge for a failed child. The probability laws occur only in the proof. The executed recursion uses the same price and label for every choice in a cell.
+
+\paragraph{Update cells with nonnegative linear state.}
+The fixed-point return uses an affine combination of the
+entry weight and the returned child weight. A live weight
+and a snapshot for each active frame therefore evolve
+by nonnegative matrices. A partition tree for the fixed
+comparison directions applies these matrices to whole
+subtrees and rebuilds small summaries only where a query
+crosses the partition. Long coordinates are processed
+when an arrangement cell is created; later summary operations
+use projection ranks and short weights. Nonnegativity
+controls both numerical error and summary error. This
+implementation changes the history cost from a fresh
+full arrangement at every gain to an amortized
+boundary-update cost.
+
+\paragraph{Choose the suffix appropriate to the input.}
+The grouped schedule uses arities six down to two. Consecutive runs may have the same arity and different price parameters. Within a group they share trials; a new group restarts the weights and preserves ancestral proposals.
+The schedule depends on the ratio between dimension
+and precision. Equalizing the endpoint costs determines
+the depths, and an initial segment whose calculated depth
+would be negative is simply omitted. The executed
+schedule is the first feasible suffix. Rational power
+comparisons implement the required rounding. Section~\ref{sec:combined} uses this choice of depths to obtain the dimension exponent $29.67$. Section~\ref{sec:transport} instead shares the outer trials across changes of arity to obtain total degree $40.967$ at linear precision length.
+
+\section{Related work}\label{sec:related}
+
+\paragraph{Linear programming and strong polynomiality.}
+Khachiyan's ellipsoid algorithm established polynomial-time
+linear programming in the binary input model~\cite{khachiyan1980}.
+The separation--optimization framework of Gr\"otschel,
+Lov\'asz, and Schrijver provides the finite rational
+optimization subroutines used in many subsequent algorithms
+\cite{gls1981}. For matrices with at most two nonzero entries per row or at most two per column, Dadush et al.~\cite{DKNOV2024} obtain a strongly polynomial bound through minimum-cost generalized flow.
+Tardos's work and the Frank--Tardos
+simultaneous-approximation method isolate how numerical
+coefficients can be replaced while preserving relevant
+combinatorial comparisons~\cite{Tardos1986,AKContextFT1987}.
+Our anisotropic compression belongs to this latter line:
+its role is to preserve all short integer tests in unequal
+coordinate ranges. The exact LP framework, its reduction
+to price learning, and its certificate alternatives are
+due to OpenAI~\cite{openai2026}. The present analysis
+changes its quantitative compression and implementation,
+and chooses nonstationary recursion parameters.
+
+\paragraph{Contractions, queries, and total computation.}
+Chen, Li, and Yannakakis give polynomial query complexity
+for maximum-norm fixed points, with an exponential
+computational overhead in selecting queries
+\cite{ChenLiYannakakis2025}. Soleymani and Farina give
+quasipolynomial total arithmetic and evaluation complexity
+using recursive amplification~\cite{SoleymaniFarina2026}.
+OpenAI's later framework gives polynomial total work and
+a finite-precision evaluation interface
+\cite[Section 8]{openai2026}. These statements address
+different resources. Our fixed-point theorem retains
+the finite-precision interface and makes its external
+bit-work exponents explicit; it does not replace total
+work by a query bound.
+
+\paragraph{Implementing the market.}
+The common finite market can be viewed as a convex
+piecewise-linear minimization or as a minimum-cost-flow
+problem with signed-coordinate balance. We use these
+views in their respective computational models. The
+LP algorithm uses sequential ellipsoid and flow implementations on dimension-bounded numerical data.
+The fixed-point algorithm uses the deterministic
+almost-linear flow algorithm of van den Brand et
+al.~\cite{detflow2023}, together with the scaling and
+primal--dual recovery framework of Chen et al.
+\cite{flow2022}. Our complementary-price recovery
+spells out the additional step needed when a flow
+routine returns only a primal optimum. The exact
+cell counts, fixed-direction summaries, and history
+representation supply that optimizer's explicit
+input; the flow theorem is not applied directly
+to an unrepresented expert distribution.
+
+\paragraph{Game consequences.}
+Condon's simple stochastic games and Shapley's
+discounted games explain why logarithmic dependence
+on the inverse contraction gap matters
+\cite{Condon1992,Shapley1953}. Andersson and Miltersen
+establish the polynomial equivalences among several
+turn-based stochastic objectives
+\cite{AnderssonMiltersen2009}. Etessami and Yannakakis
+analyze the role of representation and precision in
+fixed-point computation~\cite{EtessamiYannakakis2010}.
+Section~\ref{sec:game-consequences} states the resulting
+implications individually, including their exactness
+and input assumptions. Those implications position
+the explicit fixed-point bound without attributing
+the same dimension exponent to every reduced problem.
+
+
+\section{The common price problem}\label{sec:common}
+
+The two algorithms use the same information interface. We first state
+that interface and the part of the algorithm that is common to both
+applications. The numerical representation of the weights will then
+depend on the application.
+
+Let $N$ be a positive integer, let $R$ be a positive integer demand
+bound, and let $\mathcal S$ denote the set of signed coordinates
+$[N]\times\{-1,+1\}$. A signed coordinate will be called a slot, as
+in the price formulation of OpenAI~\cite[Section 6]{openai2026}.
+For a slot $s=(i,\sigma)$, use $y_s:=\sigma y_i$;
+this convention evaluates a price vector on a signed coordinate.
+A hypothesis consists of a nonempty subset $S$ of slots and an
+integer demand $a_s$ in $[-R,R]$ for each slot in $S$.
+Define its surplus by
+\[
+                 d_s(y):=a_s-y_s .
+\]
+This is the amount by which the signed price falls short of the demand.
+A query at a price vector returns a sign vector $z$ in
+$\{-1,+1\}^N$. Extend signs to slots by $z_s:=\sigma z_i$,
+using the same signed-coordinate convention. A hypothesis is
+\emph{consistent} with the query when every maximizing slot has
+positive sign whenever its maximum surplus is nonnegative.
+The task is to return prices satisfying every demand of every
+hypothesis consistent with the entire transcript. The oracle may
+answer adaptively; the algorithm requires no description of the
+consistent hypotheses.
+
+\subsection{Experts and relative demands}
+
+A recursion schedule specifies an activation depth for each class
+of experts and a fixed integer arity $q$ for that class. An expert
+has an ordered tuple of $q$ slots, a threshold description, and $q$
+integer guesses. A zero threshold uses guesses in $[-R,R]$ as
+its bids. A nonzero description consists of an earlier depth, a
+pivot slot, and relative guesses in $[-2R,2R]$. Its bid in each
+tuple position is the corresponding relative guess plus the
+signed price at that pivot in the ancestral proposal at that depth.
+The expert is active only at its activation depth and always has
+an outside option with utility zero.
+
+This representation has $q$ integer coordinates even when a pivot
+is present. In the analysis, subtract the true pivot demand from
+each true tuple demand. The resulting relative guesses belong to
+the expert pool. Initial wealth is one for every relative tuple;
+no multiplicity from a different representation is needed. For a
+fixed activation depth, there are $\widetilde O(N^{q+1})$ groups
+with prescribed slots and pivot description. The factor beyond
+the tuple count chooses the pivot slot; the earlier-depth choices
+contribute only logarithmic factors. Genuine pivot descriptions
+remain separate when histories are maintained.
+
+For an expert $e$, write $w_e$ for its positive wealth and $U_e(y)$
+for the maximum of its option utilities. The market objective is
+\[
+                       \Phi(y):=\sum_e w_e U_e(y).
+\]
+This defines the convex piecewise-linear objective used to choose
+a proposal. At feedback $v$ in $\{-1,+1\}^N$, let $g_e(y,v)$
+be the least signed feedback among all utility-maximizing options,
+including the outside payoff zero when that option ties. Then
+\[
+              \Phi'(y;v)=-\sum_e w_e g_e(y,v).
+\]
+The equality follows because the directional derivative of a
+maximum of affine functions is the maximum active slope, and
+those slopes are the negatives of the option payoffs.
+Thus an exact minimizer has nonpositive weighted gain for every
+feedback vector. Our implementation uses the weaker guarantee
+\begin{equation}\label{eq:market-interface}
+      \sum_e w_e g_e(y,v)\le \varepsilon_*\sum_e w_e,
+      \qquad \varepsilon_*:=10^{-12}.
+\end{equation}
+The inequality is the required market interface; the equality
+fixes its constant error allowance. The construction below obtains
+it uniformly over all feedback, including every tie.
+
+\subsection{Recursive execution}
+
+At each node, separate the local activation class from later
+activation classes. A local expert with gain $g_e$ receives the update factor specified by the schedule. Later classes receive the factors returned by the child. A mathematical child call returns factors without additionally
+mutating its caller's stored input weights; an in-place implementation
+keeps the already updated weights and does not multiply them a second
+time.
+Both implementations use the normalized local factors $(1+\eta g_e)/(1+\eta\varepsilon_*)$ and the affine returns defined in Section~\ref{sec:transport}. A fresh lower root in Section~\ref{sec:combined} returns its price and a unit factor to the upper classes.
+
+\begin{algorithm}[htbp]
+\caption{Recursive price search}\label{alg:price-recursion}
+\textbf{Input:} A schedule, the ancestral proposal list, and current weights.
+\begin{enumerate}[leftmargin=*,label=\arabic*.]
+\item If the node is a leaf, return the coordinatewise weighted median
+of the ancestral ordinary proposals, using the prescribed positive level weights.
+\item Otherwise repeat the following steps for the prescribed odd number
+of probes:
+\begin{enumerate}[label=(\alph*)]
+\item Construct a proposal satisfying \eqref{eq:market-interface} for
+      the local activation class.
+\item At an ordinary level append the proposal to the ancestral list. At a boundary keep it only for feedback. Call the child with the
+      current later-class weights.
+\item Query labels at the child's prices and form feedback by
+      \eqref{eq:common-feedback}.
+\item Apply the prescribed local factors and returned child factors to their
+      respective classes, and restore the ancestral list.
+\end{enumerate}
+\item Return the coordinatewise median of the child prices and the
+prescribed factors for the current and retained later classes.
+\end{enumerate}
+\end{algorithm}
+
+Here is the feedback rule used in the listing. Let $y$ be the
+parent proposal, let $x$ be the child's returned prices, and let
+$z$ be the labels queried at $x$. Define
+\begin{equation}\label{eq:common-feedback}
+ v_i:=\begin{cases}
+       \operatorname{sgn}(x_i-y_i),&x_i\ne y_i,\\
+       z_i,&x_i=y_i.
+      \end{cases}
+\end{equation}
+The first case uses a strict price movement as feedback; the
+second uses the oracle exactly when movement supplies no sign.
+An ordinary node returns the coordinatewise median of its children.
+An outer repetition starts the experts at unit wealth and takes a coordinatewise median over its trials. Weights persist across trials within each class's epoch. Its number of trials is determined by
+the logarithm of the finite expert count.
+
+\begin{lemma}[Feedback and medians]\label{lem:common-feedback}
+Fix a consistent hypothesis and assign nondecreasing nonnegative
+thresholds along a path. If a child meets its threshold, every slot
+whose surplus at the parent proposal is at least that threshold
+has positive feedback. If more than half the child outputs meet
+the parent's threshold, their coordinatewise median meets it too.
+\end{lemma}
+\begin{proof}
+Let $t'$ denote the child threshold and suppose a slot satisfies
+$d_s(y)\ge t'$, which is the premise of the first assertion.
+Success gives
+\[
+                    d_s(x)\le t'\le d_s(y).
+\]
+The first inequality is child success; the second repeats the
+premise needed to compare the two prices. Subtracting the common
+demand shows that the signed price did not decrease. A strict
+increase gives positive feedback directly. Equality forces the
+slot to maximize surplus at $x$, with nonnegative maximum, and
+consistency gives the positive oracle label. For the median
+assertion, every demand is a lower bound on one signed coordinate.
+A majority of vectors satisfies every such bound, so the signed
+median satisfies it. Changing the sign of a coordinate commutes
+with taking an odd median.
+\end{proof}
+
+The distributions on slots and the thresholds used in this proof
+are not algorithmic state. They can be chosen separately for each
+consistent hypothesis after the actual execution has been fixed.
+The distinction permits averaging arguments without introducing
+randomness into either algorithm.
+
+\section{From implicit experts to finite markets}\label{sec:finite-market}
+
+An explicit expert for every integer guess would make the market
+exponentially large in the demand bit length. The useful geometry
+has constant dimension: for a fixed tuple and pivot description,
+every comparison is a coordinate threshold or a difference of
+two coordinate thresholds in the relative guesses. We first give
+exact cell operations, then an approximation that preserves all
+possible payoffs, and finally a finite optimizer.
+
+\subsection{Counting lattice points and preserving ties}
+
+Let $q$ be fixed. In this subsection $z$ is an integer vector of
+dimension $q$, with an additional anchored coordinate $z_0:=0$;
+the equality fixes the origin for difference constraints. A cell
+is given by integral upper bounds on differences of coordinates
+and by a finite box. Weak and strict bounds, and equality faces,
+are converted to integer difference constraints before counting.
+For each ordered coordinate pair retain only the tightest upper
+bound. The cell description therefore has a constant number of
+inequalities, independent of the length of its history.
+
+\begin{lemma}[Exact cell operations]\label{lem:cell-operations}
+For a fixed number of variables, the number of integer points in
+a bounded difference cell and every first coordinate sum can be
+computed using a constant number of exact scalar operations and
+comparisons. For bounds of binary length $B$, the same operations
+take $\widetilde O(B)$ bit work. The computed numbers have
+unreduced numerator and denominator length $O(B)$.
+\end{lemma}
+\begin{proof}
+Eliminate one variable at a time. Its permissible range has a
+lower endpoint that is the maximum of finitely many affine
+coordinate bounds and an upper endpoint that is their minimum.
+Branch on the first attaining lower and upper bound in fixed
+orders. Conditions selecting these endpoints are again difference
+constraints; a strict comparison on integers is made weak by
+subtracting one from its integral upper bound. Require the chosen
+lower endpoint not to exceed the chosen upper endpoint.
+
+For a count, start with the polynomial one; for a coordinate sum,
+start with that coordinate. If $L_0,U_0$ are the selected endpoints
+and $a$ is a nonnegative exponent, the summation step is
+\[
+       \sum_{t=L_0}^{U_0}t^a=F_a(U_0)-F_a(L_0-1).
+\]
+The equality telescopes a fixed rational polynomial $F_a$ whose
+backward difference is the monomial of degree $a$. It is valid for
+negative endpoints as well. Elimination increases total degree
+by at most one. Depth, degree, and number of branches are bounded
+by constants depending only on $q$. The branches partition the
+remaining integer assignments, so adding their values gives the
+exact answer. Preclear every rational coefficient by a fixed
+common denominator. This yields a bounded arithmetic circuit in
+the input bounds, proving both the operation and height claims.
+\end{proof}
+
+We need a small measure approximating a cell's uniform integer
+distribution for every possible future market payoff. For fixed
+$h$, let $\mathcal F_h$ be the functions into $[-1,1]$ determined
+by trichotomies with respect to at most $h$ affine hyperplanes.
+Values on a hyperplane may differ from both strict sides. This
+explicit convention retains the least-payoff tie rule.
+
+\begin{lemma}[A finite measure for one cell]\label{lem:cell-quadrature}
+Fix $q,h$ and a positive rational error allowance $\epsilon$.
+For a nonempty integer difference cell in dimension at most $q$,
+one can construct a positive rational measure of total mass one
+supported on constantly many rational points of the cell such
+that every function in $\mathcal F_h$ changes in expectation by
+at most $\epsilon$. The support has a common denominator depending
+only on $q,h,\epsilon$. The construction uses constantly many
+scalar operations and $\widetilde O(B)$ bit work on $B$-bit bounds.
+\end{lemma}
+\begin{proof}
+The following thick-or-thin argument also handles lower-dimensional
+integer sets. Choose a fixed integer $K$ at least
+$8q(h+1)/\epsilon$; this lower bound reserves half the error for
+each of two approximations below. For a full-dimensional bounded
+polytope $P$ containing a translate of $[-K,K]^d$, surround each
+integer point by its half-open unit cube and let $U$ be their union.
+The unit cubes have disjoint interiors. Convexity and the inscribed
+cube show that the symmetric difference of $P$ and $U$ has volume
+at most $2d\operatorname{vol}(P)/K$. To see this directly, translate
+the inscribed cube center to zero and put $t:=1/(2K)$, defining the
+relative boundary width. Then
+\[
+ (1-t)P\subseteq P\mathbin\ominus[-1/2,1/2]^d,
+ \qquad P+[-1/2,1/2]^d\subseteq(1+t)P.
+\]
+The first containment uses the inscribed cube to absorb every
+unit displacement; the second uses the same cube and convexity
+for the outer displacement. Taking volumes bounds the boundary
+layer by the difference of the two dilation factors.
+
+A hyperplane can change a payoff under this unit-cube coupling
+only inside a slab of width equal to its normal's $\ell_1$ norm.
+For any section of a convex body in dimension $d$, coning the
+section to its two extreme supporting points bounds the section
+density by $d$ times the volume divided by the width. The
+inscribed cube therefore bounds the probability of each slab by
+$2d/K$. The union of at most $h$ slabs, the maximum payoff
+difference two, and the boundary-layer comparison give expectation
+error at most $4d(h+1)/K$.
+
+The required inscribed cube can be found without a geometric
+oracle. View a difference inequality as a directed edge, and
+subtract twice the candidate radius from an edge between two
+free coordinates, or once from an edge incident to the anchor.
+Feasibility is equivalent to nonnegative cycle lengths. Enumerate
+the constantly many simple cycles to obtain the maximum radius.
+If it is smaller than $K$, a minimizing cycle bounds one integral
+coordinate difference to an interval of fewer than
+$2K(d+1)+1$ integer values. Enumerate those values and eliminate
+one variable in each section. Difference constraints are preserved,
+and Lemma~\ref{lem:cell-operations} gives the exact mixture weights
+of the sections. After at most $q$ eliminations, each surviving
+section is either a point or contains the required cube.
+
+For a thick section, enumerate its vertices and form a pulling
+triangulation. Difference-constraint matrices are totally
+unimodular: a full-rank tight subsystem is an anchored spanning
+tree, so its solution is integral. Thus every simplex has integer
+vertices. On each simplex use the affine image of the uniform
+lattice measure on a fixed standard simplex of edge length
+$2qK$. That standard simplex contains a cube of radius at least
+$K$. Applying the preceding coupling to its uniform volume measure
+gives another error at most $\epsilon/2$. Weight the simplices by
+their exact relative volumes and the thin sections by their exact
+integer counts. The first coupling contributes at most the other
+half of the error by the choice of $K$. All enumeration sizes are
+fixed, and all generated values arise from bounded-degree
+arithmetic in the cell bounds. This proves the complexity, denominator, and height assertions.
+\end{proof}
+
+For a relatively open arrangement face, first intersect its
+rational defining inequalities with the integer lattice. Rounding
+strict integral thresholds inward and rejecting nonintegral
+equalities gives a closed integer difference polytope with
+exactly the same integer points and contained in that face.
+The finite measure constructed above consequently never crosses
+a previously recorded payoff boundary.
+
+\subsection{Summaries using fixed projection orders}
+
+For a $q$-tuple, let $\mathcal A$ consist of coordinate directions
+and differences of distinct coordinate directions. Its cardinality
+is $h:=q(q+1)/2$; this counts the $q$ coordinate comparisons and
+the unordered pairs. Fix a positive measure on finitely many
+points, of total mass $W$, and a positive bucket tolerance $\tau$.
+For each direction, sort by projection and combine equal values.
+A projection value of mass greater than $\tau W$ forms a singleton
+bucket. Greedily group the other consecutive values into buckets
+of mass at most $\tau W$. Two consecutive buckets have combined
+mass greater than $\tau W$, so each projection order has at most
+$\lceil2/\tau\rceil+2$ buckets. These bounds follow from the bucket
+capacity and from pairing consecutive buckets, respectively.
+
+Group points by the vector of their bucket indices and move each
+group's mass to one of its points. The resulting measure has
+constantly many support points when $\tau$ is fixed. For any
+threshold in one direction, at most one nonsingleton bucket has
+mixed trichotomies. Its mass is at most $\tau W$, by construction.
+Outside the union of these buckets over all directions, a point
+and its representative have the same payoff. Therefore the change
+in every payoff integral is at most $2h\tau W$, since the payoff
+range has diameter two. Exact ties remain separate throughout.
+
+For later dynamic use, maintain projection orders in deterministic
+balanced search trees. Inserting a $B$-bit projection costs
+$\widetilde O(B)$ bit work. Thereafter its rank, and comparisons
+with another stored projection, use only logarithmic-length
+indices. An incoming threshold is located once in each order;
+subsequent comparisons use its two ranks, immediately before and
+immediately after equal values. Old keys may be retained, with
+their creation cost and identifier lengths charged explicitly.
+
+Positive weights can be summarized with short binary significands
+and separately encoded exponents. There is no cancellation in
+the operations used here. Upward rounding with $p$ significand
+bits has relative error at most $2^{1-p}$ per addition or
+multiplication; this is the next retained binary-place error.
+A large exponent difference in addition is resolved by rounding
+the larger operand upward once, without forming a long shift.
+To obtain an ordinary rational summary, compute an upward-rounded
+total, scale by a sufficiently large power-of-two token count,
+round each normalized weight downward, and assign the remaining
+tokens to one point. A token count proportional to the number of
+points divided by the error allowance bounds the total variation
+error. Exact integer token masses can then be used in the bucket
+construction. No small support is ever used to reconstruct a
+subsequently split arrangement cell.
+
+\subsection{An exact finite optimizer}\label{sec:flow-market}
+
+We now have a finite list of experts with a fixed number of options
+per expert. After token normalization its positive weights are
+integers with total mass proportional to the list length. Reserve
+a fixed small fraction of the market error for this normalization
+and for adding an expert with zero bid on each signed coordinate.
+These added experts make the objective coercive. Approximation of
+all payoff integrals, rather than only objective values, transfers
+an exact optimum of this finite market to
+\eqref{eq:market-interface} for the original market.
+
+Let $K$ be the number of finite experts, let $W$ be their total
+integer weight, and let $k_0$ be the fixed common denominator of
+the cell measures. Individual bids lie on the grid with spacing
+$1/(2k_0)$, and differences between two slot-option bids within an expert lie on the
+grid with spacing $1/k_0$. The latter property holds because a
+pivot contributes the same offset to all its options. Let $B$
+bound the binary length of the bids, weights, and history prices.
+
+\begin{lemma}[Finite market implementation]\label{lem:finite-market}
+The implicit market can be implemented with
+\eqref{eq:market-interface}, including the least-payoff rule on
+ties. Given its finite $K$-expert summary, an exact optimizing price
+on the same grid can be obtained deterministically in
+$\widetilde O((K+N)^{1+\theta}(B+1)^2)$ bit work on a finite-word
+random-access machine, for every fixed positive $\theta$.
+The construction of the summary is charged separately.
+\end{lemma}
+\begin{proof}
+The dual of the market assigns each expert's weight among its
+options, including the outside option, while balancing the two
+signs of every coordinate. Its objective is the weighted sum of
+the assigned bids. This dual is a finite linear program, so strong
+duality applies; coercivity gives attainment in the price problem.
+
+Construct a directed network with a supply copy and a demand
+copy of each expert, two vertices for each coordinate, and one
+outside vertex. Each supply copy has supply equal to that expert's
+weight; its demand copy has the same demand. An option on slot
+$(i,\sigma)$ gives an arc from the supply copy to that slot vertex
+and an arc from the opposite slot vertex to the demand copy.
+Both arcs have cost equal to the negative bid. Outside arcs use
+the outside vertex and have cost zero. All capacities may be
+replaced by $W+1$, since each original arc carries at most $W$ in a feasible forward flow. Routing all mass through outside options is feasible.
+
+Reverse arcs while exchanging the supply and demand copies and
+the two signs of each coordinate. This involution preserves the
+network and its cost. Average an optimal flow with its image.
+The two arcs of every option then carry the same flow. Conservation
+at a slot vertex is precisely the equality of the total weights
+assigned to that sign and its opposite. The symmetrized flow
+therefore gives a feasible dual assignment. Conversely, every
+dual assignment gives such a flow. The network objective is
+negative twice the assignment objective, because every assigned
+option uses its two equal-cost arcs. An integral optimal network
+flow is sufficient: its support and the support of its image
+determine the symmetrized support without creating long fractions.
+
+For each expert, choose one supported option. Require that its
+utility dominate all options and equal the utility of every
+other supported option. The resulting complementary face is
+nonempty by optimality and strong duality. Eliminating the expert
+utility leaves signed difference inequalities in the prices.
+After multiplication by $k_0$, binary offsets are integers and
+unary offsets are half-integers. Use two literal vertices per
+coordinate. A binary inequality gives an arc and its reflected
+arc; a unary inequality gives an arc from the opposite literal
+with twice its offset. Every resulting arc cost is integral.
+Feasibility of the complementary face rules out negative cycles.
+
+We next recover a feasible potential using one more primal
+minimum-cost-flow call, avoiding a dimension factor from repeated
+shortest-path relaxation. Let $d$ be the number of literal
+vertices. Add a source with a zero-cost arc to every vertex.
+Replace every original or source arc cost $c$ by
+\[
+                         c':=(d+1)c+1.
+\]
+This definition first compares integral path costs and then path
+lengths. Give these arcs capacity $d+1$, and add a return arc of
+capacity one and cost minus two from each vertex to the source.
+Every cycle avoiding the source has strictly positive transformed
+cost, since its original cost is nonnegative. Thus an optimal
+circulation has acyclic positive support after return arcs are
+deleted. Its total return flow is at most $d$, by the sum of the
+return capacities, and hence every remaining arc carries at most
+$d$ units. If a return arc were unsaturated, its direct source arc
+would have spare capacity and their cycle would have cost minus
+one. Therefore every return arc is saturated.
+
+The remaining flow supplies one unit to every vertex. Every
+positive-support source path is shortest: replacing a sufficiently
+small amount of its flow by any cheaper path preserves the
+demands and capacities and would improve the optimum. A topological
+scan of the positive support consequently recovers all transformed
+distances, using any positive incoming arc at each vertex. Every
+simple path has at most $d$ arcs. Dividing its transformed
+distance by $d+1$ and taking mathematical floor recovers its
+original integral distance, also for negative distances. The
+resulting potentials have binary length $O(B+\log(d+2))$.
+
+Let $p_{i,+}$ and $p_{i,-}$ be the recovered literal potentials.
+Set
+\[
+                   y_i:=\frac{p_{i,+}-p_{i,-}}{2k_0}.
+\]
+This definition averages the potential with its negative reflected
+potential. Both satisfy the reflected difference system, so
+their average is feasible. It satisfies all complementary
+inequalities and is therefore an exact market optimum. Integral
+potentials give the required fixed grid, without repeated
+denominator doubling across recursion levels.
+Shortest paths have at most $2N$ arcs, and each arc cost is bounded
+by a fixed multiple of the largest scaled bid magnitude. Therefore
+the returned maximum-norm price is at most a fixed multiple of $N$
+times the larger of one and the largest bid magnitude. Across
+logarithmically many ancestral levels this increases the binary
+length by only $O(\log^2(N+2))$.
+
+Both flow instances have $O(K+N)$ edges, polynomially bounded
+integer capacities, and $O(B)$-bit integer costs. Apply the
+deterministic flow algorithm of van den Brand et al.~\cite[Theorem
+1.1]{detflow2023}, with the cost-scaling reduction of Chen et
+al.~\cite[Appendix C]{flow2022}. There are $O(B+\log(K+N+2))$
+scaling stages. Even charging a full scan of the long cost strings
+at every stage gives the stated squared bit-length factor.
+The polynomially bounded inner instances use the cited finite-word
+model. The topological readout and construction cost are smaller.
+Finally, allocate the cell, merge, token, anchor, and arithmetic
+errors to fixed fractions of $\varepsilon_*$. Each bounds every
+payoff integral in absolute value, so their sum gives
+\eqref{eq:market-interface} for the semantic expert weights.
+\end{proof}
+
+
+
+\subsection{A sequential exact optimizer for the LP application}
+\label{sec:sequential-market}
+
+The LP algorithm uses a sequential exact-scalar implementation of the same
+finite market. Long bids and prices are available as scalar values as well
+as explicit short dyadic descriptions; their individual bits are never
+accessed at unit cost. The next lemma counts the conversion when an
+explicit description is required.
+
+\begin{lemma}[Sequential finite-market optimization]
+\label{lem:sequential-market}
+Let a finite market have $k$ experts, a fixed number of options per expert,
+and positive integer weights of total $\operatorname{poly}(N,k)$. After
+a fixed coordinate rescaling, suppose its bids are half-integral and
+differences between two slot-option bids of one expert are integral.
+Include the signed zero-bid
+anchors. Let $M\ge1$ be an integer box radius containing its optimal face,
+and let $B\ge\log_2(NM(k+1)+2)$ bound the explicit input lengths.
+An exact half-integral market minimizer can be obtained in
+\[
+ \widetilde O\bigl(N^2B(k+N)+N^5B^2\bigr)
+\]
+exact scalar and charged discrete operations, with sequential access and
+polynomial unreduced rational heights. The fixed coordinate rescaling
+returns a price on the required common grid.
+\end{lemma}
+\begin{proof}
+Write the objective as
+$\Phi(y)=\sum_e w_e\max\{0,b_{e,j}-h_{e,j}y_{i_{e,j}}:j\}$.
+First we explain why one approximate minimization suffices. Every cell of
+the price arrangement is described by signed differences with integer
+bounds and unary inequalities with half-integer bounds. Its vertices are
+half-integral: a spanning tree in each signed equality component expresses
+all coordinates as signed translates of a root by integers; an inconsistent
+cycle or a unary equality pins the root to a half-integer.
+Thus $\Phi$ is half-integral at every arrangement vertex. Intersecting
+with the integer box $[-M,M]^N$ preserves this property. The bounded
+optimal face contains such a vertex, so the optimum value is half-integral.
+
+For $0<t<1/2$, define a coordinate map by writing $y=a+u$ with
+$a\in\mathbb Z$ and $0\le u<1$ and setting
+\[
+ R_t(y)=
+ \begin{cases}
+ a,&u<t,\\
+ a+1/2,&t\le u\le1-t,\\
+ a+1,&u>1-t.
+ \end{cases}
+\]
+It is odd, nondecreasing, commutes with integer translation, and fixes
+half-integers. Hence it preserves every closed signed-difference cell.
+If $z$ is an exact minimizer, the objective is constant on the closed cell
+whose relative interior contains $z$, since a nonconstant affine restriction
+would have a locally improving direction. Therefore $R_t(z)$ is also an
+exact minimizer.
+
+Suppose $x\in[-M,M]^N$ is within $\xi<1/2$ of the optimum in objective
+value. Express $x$ as a convex combination of vertices of the intersection
+of a closed arrangement cell containing it with $[-M,M]^N$. Every nonoptimal vertex has objective at
+least $1/2$ above the optimum, so their total coefficient is at most
+$2\xi$. Renormalizing the optimal coefficients yields an exact minimizer
+$z$ with $\|x-z\|_\infty\le4M\xi$, by the box diameter $2M$.
+For $\xi=1/[64M(N+1)]$, compute the $N$ distances
+$\alpha_i=\operatorname{dist}(x_i,\mathbb Z)$. A largest gap in
+$[1/8,3/8]$ cut by these distances has length at least $1/[4(N+1)]$.
+Its midpoint $t$ is at least $1/[8(N+1)]$ from every discontinuity distance.
+Since $\|x-z\|_\infty\le1/[16(N+1)]$, no coordinate crosses a
+discontinuity of $R_t$ between $x$ and $z$. Hence $R_t(x)=R_t(z)$ is exact.
+This rounding uses only bounded integer extraction and sorting.
+
+We compute such an $x$ with a rounded central-cut ellipsoid. The objective
+has a known maximum-norm Lipschitz bound equal to its total weight.
+A best-center algorithm on $[-M,M]^N$ uses
+$T=8N^2\lceil\log_2(16R_0W/\xi+2)\rceil=O(N^2B)$ iterations,
+where $R_0=2NM$ and $W$ is the total weight. The ceiling is computed
+from the binary length of the indicated rational bound. Indeed, if no evaluated center is $\xi$-optimal,
+every central subgradient cut retains the $\xi/2$ sublevel set. Moving an
+optimum slightly toward the box center yields an interior ball of radius
+at least $\xi/(16W)$ in that set, where $W$ is the total weight.
+Outside-box central cuts retain the whole box. A starting ball of radius
+$R_0=2NM$ and volume reduction $\exp(-1/(4N))$ per iteration contradict
+containment of this interior ball after $O(N^2\log(NMW/\xi))=O(N^2B)$
+steps. A zero subgradient certifies optimality immediately.
+
+Here are the numerical details needed for that volume reduction and the
+stated bit lengths. For $N\ge2$, the exact central-cut update with normal
+$g\ne0$ is
+\[
+ \bar c=c-\frac{Ag}{(N+1)\sqrt{g^\top Ag}},\qquad
+ \bar A=\frac{N^2}{N^2-1}
+ \left(A-\frac{2Agg^\top A}{(N+1)g^\top Ag}\right).
+\]
+Conjugating by $A^{-1/2}$ shows
+\[
+ \left(\frac{N}{N+1}\right)^2A\preceq\bar A
+ \preceq\frac{N^2}{N^2-1}A.
+\]
+These inequalities follow from the two eigenvalues of its rank-one
+projection term. The standard determinant calculation gives exact volume
+ratio at most $\exp[-1/(2(N+1))]$~\cite{gls1981}.
+Put $\sigma=1/(100N^2)$. Approximate the new center within
+$\sigma\sqrt{\lambda_{\min}(\bar A)}$, enlarge $\bar A$ by
+$(1+\sigma)^2$, round its entries symmetrically to a dyadic mesh of
+width $u$, and add $NuI$. The center enlargement preserves containment;
+the spectral norm of matrix rounding error is at most $Nu$. If
+$2Nu\le\sigma\lambda_{\min}((1+\sigma)^2\bar A)$, the final matrix
+lies between $(1+\sigma)^2\bar A$ and $(1+\sigma)^3\bar A$.
+The lower bound retains the enlargement needed for the displaced center. The volume ratio is then
+at most
+$\exp[-1/(2(N+1))+3N\sigma/2]\le\exp[-1/(4N)]$.
+
+Starting from $A_0=R_0^2I$, the preceding bounds imply, for $t\le T$,
+\[
+ R_0^2 2^{-3t/N}\le\lambda_{\min}(A_t),\qquad
+ \lambda_{\max}(A_t)\le R_0^2 2^{3t/N^2}.
+\]
+For the first inequality use $2\log_2(1+1/N)\le3/N$;
+for the second use
+$\log(N^2/(N^2-1))+3\log(1+\sigma)<3\log2/N^2$.
+Thus one fixed mesh $u=2^{-J}$ suffices, where
+\[
+ J=\left\lceil4(T+1)/N\right\rceil
+       +8\left\lceil\log_2(R_0+1)\right\rceil
+       +20\left\lceil\log_2(N+1)\right\rceil+100.
+\]
+This enforces both the matrix inequality and the center accuracy at every
+step. Exact center displacements are bounded by
+$\sqrt{\lambda_{\max}(A)}/(N+1)$; the rounding error increases
+this bound by at most a factor of two; summing them shows that every center and
+shape numerator over denominator $D_0=2^J$ has $O(NB)$ bits. The
+one-dimensional case uses interval bisection.
+
+For an exact market query at center $y_i=C_i/D_0$, retain the integers
+$2b_{e,j}$ as integer-valued scalar registers. Preparing them costs
+$\widetilde O((k+N)B)$ by bounded binary extraction. Build scalar copies
+of the current $C_i$ from their explicit strings in
+$\widetilde O(N^2B)$ work. Every option has integral numerator
+\[
+ (D_0/2)(2b_{e,j})-h_{e,j}C_{i_{e,j}}.
+\]
+Sequential sorting and coordinate joins supply these values to experts.
+Exact comparisons select a maximizer; its signed weight contributes to
+a sparse subgradient. Aggregate by coordinate. All weights and gradient
+coordinates have $O(\log(N+k+2))$ bits, and the objective numerator is
+summed using fresh integer scalar arithmetic over the common denominator.
+One query therefore costs $\widetilde O(k+N+N^2B)$ operations.
+
+A matrix update is a fixed number of row streams. Write $A=a/D_0$,
+$p_i=\sum_j a_{ij}g_j$, and $Q=\sum_i g_ip_i>0$. Its exact unrounded
+entry is
+\[
+ \bar A_{ij}=
+ \frac{N^2((N+1)Qa_{ij}-2p_ip_j)}
+ {(N^2-1)(N+1)D_0Q}.
+\]
+Scan rows against rewound gradient and $p$ streams, round each enlarged
+entry to denominator $D_0$, and add $N/D_0$ on the diagonal. This performs
+$O(N^2)$ arithmetic operations on $O(NB)$-bit explicit integers, with the
+same order of stream movement. Deterministic quasi-linear integer
+arithmetic gives $\widetilde O(N^3B)$ work per update
+\cite{harvey2021}; division and verified dyadic inverse-square-root
+approximation follow by precision doubling and exact correction. These
+are operations on explicitly represented short integers, not primitives
+on arbitrary real input.
+
+Multiplying the query and update costs by $T=O(N^2B)$ yields
+$\widetilde O(N^2B(k+N)+N^5B^2)$. Final common-threshold rounding is
+smaller. Every matrix and center is reset to the fixed mesh, every scalar
+objective is a fresh common-denominator sum, and products use numbers
+with the established polynomial capacities. This proves the unreduced
+height condition as well as the operation count.
+\end{proof}
+
+For the recursive price application, the required box has
+$\log M=O(\log R+\log(N+2))$. To verify this without iterated denominator
+or magnitude growth, inspect a signed tie-graph vertex. Binary tie offsets
+are differences between two slot-option bids, so the common ancestral pivot price
+cancels. Their absolute values are $O(R)$. A component is pinned either
+by a signed cycle or by one unary bid containing at most one ancestral
+price. Its new coordinates therefore add at most $O(NR)$ to the previous
+maximum magnitude. Across $O(\log N)$ levels this gives
+$M=O(NR\log(N+2))$. The signed zero-bid anchors make the optimal face
+bounded; its vertices satisfy this same bound, so the entire optimal
+face does as well.
+
+
+\section{Maintaining the complete history}\label{sec:history}
+
+The fixed-point improvement needs fast updates of the distribution
+on original guesses. A current payoff summary alone does not
+determine that distribution after a later split. We retain the
+arrangement cells and use summaries only to answer current markets.
+This section supplies the random-access implementation used by
+the fixed-point schedule. The linear-programming schedule uses
+the sequential implementation described in its own analysis.
+
+\subsection{A partition tree for a fixed family of directions}
+
+We give the geometric ingredient explicitly because its construction
+and treatment of ties determine the claimed exponent. Fix an integer $q$
+at least two and a finite family of nonzero directions in dimension $q$.
+A set of point occurrences is mixed by a threshold when the
+corresponding trichotomies are not all equal; coincident points
+remain separate occurrences.
+
+\begin{lemma}[Fixed-direction partition tree]\label{lem:partition-tree}
+For every fixed positive $\zeta$, a set of $S$ point occurrences
+has a deterministic constant-degree tree of logarithmic height
+whose threshold query visits
+$O(S^{1-1/q+\zeta}+1)$ nodes. Each accepted node is uniform in
+every queried trichotomy. Construction takes
+$\widetilde O(S)$ comparisons of projection ranks. Locating the
+incoming $B$-bit thresholds takes an additional
+$\widetilde O(B)$ bit work once per query.
+\end{lemma}
+\begin{proof}
+First partition $M$ points into groups of sizes between $s$ and
+$2s$, for a chosen positive integer $s$ smaller than $M$. Put
+$r:=M/s$, defining the desired number of groups. In each
+projection order, select endpoints of consecutive buckets of at
+most $s$ points, with every heavier equal-value class selected
+separately. There are $O(r)$ selected test thresholds per
+direction, and every gap between them contains at most $s$
+points.
+
+Give every test hyperplane weight one. For any finite weighted
+family of these hyperplanes, of total weight $W$, and a positive
+integer $t$, weighted buckets in each direction select $O(t)$
+planes so that each open face of their arrangement is crossed
+by planes of total weight at most $W/t$. Indeed, choose bucket
+capacity $W/(ht)$ for $h$ directions, select their endpoints,
+and charge only thresholds in the containing open slab. A
+selected equality plane is never charged as crossing that face.
+There are $O(t^q)$ faces, by the usual insertion recurrence for
+hyperplane arrangements, including all lower-dimensional faces.
+
+While at least $2s$ points remain, choose $t$ of order the
+$q$th root of the remaining count divided by $s$, with a fixed
+small factor. Some face then contains at least $s$ remaining
+points. Remove exactly $s$ of them as the next group. In each
+direction, charge every unselected test threshold in the containing
+open slab, and double the weights of this computable charge set.
+Every test plane crossing the face belongs to that set, whose total
+weight is at most $W/t$ by construction. The last group contains
+between $s$ and $2s$ points. Each step multiplies the total test
+weight by at most $1+1/t$. Summing reciprocal $t$ over the steps
+bounds the logarithm of final weight by $O(r^{1-1/q})$; this is
+the integral bound for the sum of inverse $q$th roots. Every
+crossing doubles the weight of that test plane, since the charge set
+contains every crossing plane. Thus each test plane
+crosses only $O(r^{1-1/q})$ chosen faces.
+
+An arbitrary threshold is bracketed by consecutive selected
+thresholds. A mixed group either has its containing open face
+crossed by one of the two boundary planes, or lies entirely
+inside their gap. At most one whole group can lie inside that
+gap, since the gap has at most $s$ points and each group has
+at least $s$. This proves the same crossing bound for every
+threshold, including equality queries.
+
+Apply this construction recursively with a sufficiently large
+fixed branching parameter $r_0$. Each child has at most twice
+the parent size divided by $r_0$, and the number of mixed
+children is $O(r_0^{1-1/q})$. Choose $r_0$ so large that this
+crossing constant is absorbed by $r_0^{\zeta}$. The resulting
+recurrence gives the claimed exponent and logarithmic height.
+For fixed $r_0$ each partition uses a constant number of scans,
+sorts, and integer-weight bucket operations. Summing over the
+levels gives near-linear construction. All thresholds are
+pointers to original projections. Store each node's minimum
+and maximum projection in every direction; comparison with
+the threshold's two ranks decides uniformity exactly. These
+operations use short indices after the one initial threshold
+search. No new long geometric coordinates are created.
+\end{proof}
+
+\subsection{Arrangement cells, nonnegative updates, and errors}
+
+Fix one activation class, its ordered slots, and a genuine pivot
+description. Initialize the integer guess box by all of its relatively
+open faces, including its boundary faces, and discard only faces without
+an integer point. Their number is constant for fixed arity.
+Within one retained time interval, insert every
+comparison hyperplane generated by an actual gain. A live cell
+is a relatively open arrangement face containing an integer
+point. It stores its exact integer count, its original-guess
+constraints, and its per-expert state. It also stores a finite
+measure from Lemma~\ref{lem:cell-quadrature}. This measure is
+auxiliary; all integer experts in the cell have the same true
+state.
+
+After $H$ comparison planes, the number of live and ever-created
+cells is $O((H+1)^q)$. A new plane properly splits only
+$O((H+1)^{q-1})$ cells. To prove the second assertion, intersect
+each split open face with the new plane. Distinct old sign
+patterns give distinct faces of the restricted arrangement in
+dimension at most $q-1$. Summing the insertion bound proves
+the first assertion. Equality faces are counted, not discarded.
+
+For each direction, store the minimum and maximum projection
+over the closure of a cell. The cell is properly split exactly
+when the new threshold lies strictly between these two values.
+Endpoints do not belong to a nonconstant relatively open face.
+A two-dimensional median tree on these pairs reports the split
+cells in $\widetilde O(S^{1/2}+K)$ time, with $K$ the reported
+count: cycle through the two coordinate orders, split at median
+rank, and decompose the strict reporting rectangle into subtrees.
+Each query boundary meets at most one child every second level,
+giving the square-root bound. Exact tie positions use the two
+order ranks. Since the arity is at least two, this reporting
+cost is covered by the cell-creation allowance.
+
+Finish every cell split caused by the current gain before
+applying its update. Copy the parent's per-expert state to
+each child, compute each child's exact count, and rebuild its
+finite measure from its own constraints. This preserves all
+correlations with old guesses and old pivot offsets. It does
+not divide an approximate mass by a new exact count. Only after
+the split is a representative point a valid classifier for
+the payoff on the whole cell.
+
+For the affine return rule, keep a live component, one entry
+snapshot for every active recursive frame, and a constant
+component. Their number is logarithmic in dimension. Raw gains
+multiply the live component by a fixed positive factor. Entering
+a frame copies the live component into its snapshot. A return
+replaces the live component by a fixed positive combination
+of the snapshot and its present value. Consequently every
+update is a nonnegative linear transformation on this vector.
+
+Build the partition tree of Lemma~\ref{lem:partition-tree} on
+cell representatives. At each node retain the component masses,
+a summary for each component, and a pending nonnegative matrix.
+A uniform update multiplies these by the same matrix. A partial
+update pushes the pending matrix to children and rebuilds the
+parent summaries from its children. The error in an updated
+component is bounded by the same nonnegative combination of
+the old errors. Allocate a summary tolerance inversely
+proportional to the maximum tree height. The current error is
+then the sum along one current tree path, independent of the
+number of earlier updates.
+
+Use upward rounding with logarithmically many significand bits
+and short signed binary exponents. Fix in advance a polynomial
+upper bound $M$ on all update and arithmetic occurrences in the
+whole execution. Such a bound follows already from rebuilding
+every constant-dimensional arrangement after every gain in the
+polynomial-size call tree. Choose the relative rounding error
+smaller than a fixed error budget divided by
+$100D^2(M+1)^2$, with $D$ the state dimension. Nonnegative
+matrix arithmetic has no cancellation. Pending matrices
+represent chronological disjoint lists of actual updates;
+composing tags concatenates those lists and never squares a
+previous history. In the monomial expansion of any stored
+coefficient, at most a quadratic number of the $M$ rounding
+occurrences can therefore appear. Multiplying their relative
+errors bounds the represented state by a fixed relative
+perturbation of its exact semantic state. Snapshot addition
+selects a summand in this expansion, rather than multiplying
+two old states. The argument covers extraction, copying,
+splitting, and rebuilding. Token compression has its separately
+allocated payoff error and is never fed back into the true
+per-expert state.
+
+Represent online insertions by a binary-counter forest of
+static trees. Equal-size trees are rebuilt on their union.
+A deleted cell becomes a zero-mass leaf; positive live counts
+prevent reporting scans of deleted subtrees. Rebuilds extract
+the genuine leaf states by pushing pending matrices, not by
+expanding their summaries. A created cell participates in only
+logarithmically many rebuilds. Locators, tree ranks, and all
+rebuilds are charged to this work. Searches for threshold ranks
+are repeated after the current plane insertions, so an old
+rank is never reused after its order changes.
+
+\begin{theorem}[Cost of retaining expert histories]\label{thm:history-engine}
+Fix the arity $q$ at least two and a positive constant $\zeta$.
+Let $B$ bound the binary lengths of the geometric data, and let
+$H_*$ bound the number of local gains in a retained interval.
+The affine-return implementation has amortized bit cost
+\begin{equation}\label{eq:history-cost}
+ \widetilde O\bigl(B(H_*+1)^{q-1}
+          +(H_*+1)^{q-1+q\zeta}+B\bigr)
+\end{equation}
+per actual gain and genuine descriptor group. This bound counts
+exact cell creation, projection keys, summaries, errors, and
+random-access control. It supplies the semantic market
+guarantee of Lemma~\ref{lem:finite-market}.
+\end{theorem}
+\begin{proof}
+An interval with $m$ gains creates $O((m+1)^q)$ cells. Each
+creation costs $\widetilde O(B)$ for counting, its finite measure,
+and long-key insertion. Divide this cost among its gains; since
+$m$ is bounded by $H_*$, it contributes the first term of
+\eqref{eq:history-cost}. The partition-tree visitation bound on
+$O((H_*+1)^q)$ created representatives gives the second term.
+Its node operations use only short weights and projection ranks.
+The last term pays the long threshold searches and reading out
+the requested summary coordinates. Uniform frame operations
+touch forest roots. Summing over the binary-counter forest
+and over its rebuilds adds only logarithmic factors.
+
+The retained interval starts at the first parent that discards
+the activation class, rather than at one of its retaining
+children. Its successive children share the same weights.
+Above this parent every returned factor is one, so each such
+interval starts from exact unit weights. If retention reaches
+the outer root, use the whole sequence of root trials as one
+interval. The product cutoff depends only on the public
+schedule, so these intervals are disjoint and cover every
+nontrivial update. Empty intervals need no data structure.
+This proves the amortization for the actual execution.
+
+Finally, the positive floors imply that a live expert weight
+has logarithmic magnitude $O(B)$ at a market call: there are
+$O(B)$ root trials, $O(\log(N+2))$ active levels, and a fixed
+number of completed siblings at each level. Here $B$ includes
+the coordinate-index length. These are the only contributing floors. The class moment bound
+controls the total weight from above. Thus a nonempty group's
+mass has $O(B)$ exponent magnitude even when an individual
+matrix entry is much smaller. A fresh token normalization
+converts the group output to ordinary $O(B)$-bit rational
+weights. Its error, the height-based summary error, and the
+arithmetic error fit the fixed market allowance. The exact
+semantic weights and return factors remain those analyzed
+in the probability proof.
+\end{proof}
+
+
+\section{Linear programming: exact signs from short logarithmic data}
+\label{lp:section}
+
+The linear-programming application has two tasks that do not arise in the
+bounded fixed-point application: replacing unbounded numerical data by short
+comparison data, and recovering exact certificates after the price search.
+We develop these tasks together. Throughout this section, $N$ denotes a
+slack-space dimension, and $\widetilde O$ suppresses fixed powers of
+$\log(N+2)$.
+
+\subsection{The exact subspace problem}
+
+For a subspace $C\subseteq\mathbb R^N$, a \emph{side decision} identifies,
+for every coordinate $i$, whether $C$ or $C^\perp$ contains a nonnegative
+vector whose $i$th entry is positive. Exactly one side has such a vector.
+Orthogonality excludes two witnesses; if $v\in C$, $v\ge e_i$ is
+infeasible, Farkas' lemma supplies the witness in $C^\perp$. A witness
+with inclusion-minimal support is a \emph{circuit}: the vectors on its
+support form a line. Indeed, an independent direction on that support
+would permit a coordinate to be eliminated while preserving nonnegativity
+and positivity at $i$.
+
+The paired subspace
+\[
+ W=C\times C^\perp\subseteq\mathbb R^{2N}
+\]
+places the first factor in positive slots and the second in negative slots.
+Its dimension is $N$, because the dimensions of the two factors add to
+$N$. Fix an ordered row basis $B_0$ of $W$. A reciprocal diagonal scaling
+$D$ satisfies $D_{i,+}D_{i,-}=1$. Consequently every vector $y\in WD$
+satisfies $\sum_i y_{i,+}y_{i,-}=0$: scaling preserves each paired product,
+and the unscaled factors are orthogonal.
+
+We shall implement the signed-price oracle so that every nonnegative
+circuit is a consistent hypothesis with positive integer demands. The
+returned price then identifies every side. The next two subsections explain
+why the required numerical data have only $\widetilde O(N^4)$ bits.
+
+\subsection{One compression state for all exact recovery decisions}
+\label{lp:dictionary}
+
+The notion of linear type records exact ties as well as strict signs.
+For a positive integer $M$ and finite vectors $f,g$ on the same index set,
+write $f\sim_M g$ if
+all integer affine forms whose coefficient one-norm, including the constant,
+is at most $M$ have the same sign on $f$ and $g$.
+
+Fix a row basis $U$ of a subspace of $\mathbb R^N$. All minors needed during
+coordinate restriction and witness recovery belong to one finite dictionary
+of rational functions of the at most $N^2$ entries of $U$. To see this,
+let $Z$ be a set of coordinates to be set to zero. Choose independent
+columns $Z_0\subseteq Z$ and rows $I$ for which $M=U[I,Z_0]$ is
+nonsingular. For every remaining row $a$, use
+\begin{equation}
+ V_{a,s}=U_{a,s}-U[a,Z_0]M^{-1}U[I,s].
+ \label{lp:schur-basis}
+\end{equation}
+These rows annihilate $U[:,Z]$ and have independent unit coefficients
+on the original rows outside $I$, so they form exactly the restricted
+subspace. Their entries are bordered minors divided by $\det M$.
+After clearing this common denominator, an orthogonal-complement basis
+is obtained by solving one nonsingular pivot system, with unit entries
+in its free coordinates. Cramer's rule therefore expresses every paired
+basis minor as a ratio $P_u(U)/Q_u(U)$ of integer polynomials. Their degrees
+are at most $(N+1)^4$ and their logarithmic coefficient one-norms are at
+most $(N+1)^6$. For these deliberately loose bounds, three determinant
+layers have degree at most $N^3$ and coefficient log-norm
+$O(N^3\log(N+2))$. Include every valid choice of restriction and pivots;
+the dictionary is used only in the proof and is never enumerated.
+
+Here and below a logarithm of an input scalar is a proof quantity. For a
+nonzero dictionary value $x_u$, put $\ell_u=\log_2|x_u|$. The fixed-proxy
+construction of OpenAI~\cite[Section~5]{openai2026} assigns proxies $v_u$
+within $\eta$ of $\ell_u$ and implements bounded-coefficient sign tests on
+them by exact scalar operations. Call a proxy set \emph{dissociated} if
+its distinct subset sums differ by more than two.
+
+\begin{lemma}[A shared dissociation bound]
+\label{lp:dissociation}
+For the dictionary above, every dissociated set has size less than
+\[
+ D_*=128(N+1)^2\lceil\log_2(N+2)\rceil,
+\]
+provided $D_*\eta\le1/8$.
+\end{lemma}
+\begin{proof}
+More generally, suppose a dictionary uses $t$ variables, polynomial degree
+at most $d$, and coefficient one-norm at most $H$. If $s$ proxies are
+dissociated and $s\eta<1$, the logarithms of their $2^s$ subset-product
+magnitudes differ by more than one. In increasing magnitude these products
+are superincreasing, so their $2^{2^s}$ signed subset sums are distinct.
+Multiply every sum by the product of the $s$ dictionary denominators.
+Each resulting integer polynomial has degree at most $ds$ and coefficients
+of magnitude at most $2^sH^s$. There are at most $(ds+1)^t$ monomials.
+Counting possible polynomials and taking two logarithms gives
+\begin{equation}
+ s\le t\log_2(ds+1)+\log_2\bigl(2+s(1+\log_2H)\bigr).
+ \label{lp:dissociation-count}
+\end{equation}
+Distinct values require distinct polynomials, so no algebraic independence
+is assumed. For $s=D_*$, $t\le N^2$, $d\le(N+1)^4$, and
+$\log_2H\le(N+1)^6$, the right side is at most
+$(11N^2+14)\lceil\log_2(N+2)\rceil<D_*$. This contradiction proves the
+claim; the chosen proxy precision makes the premise $s\eta<1$ valid.
+\end{proof}
+
+The online compressor retains a dissociated learned set $J$. A failed
+request enlarges $J$ and restarts only the current price search. A completed
+side decision is an exact fact about the original restricted subspace, so
+it survives subsequent restarts. Since witness extraction makes $O(N)$
+completed side decisions, Lemma~\ref{lp:dissociation} yields only
+\begin{equation}
+ O(N+D_*)=\widetilde O(N^2)
+ \label{lp:attempts}
+\end{equation}
+price attempts per master subspace. If the first decision chooses the
+orthogonal side, one additional fixed master basis suffices. This is a
+constant number of compressors, rather than one compressor per restriction.
+
+\subsection{Anisotropic sign compression}
+\label{lp:anisotropic}
+
+We first isolate the lattice fact that saves two powers in the logarithmic
+radius. Its input dimension $t$ is independent of the slack dimension $N$.
+
+\begin{theorem}[Anisotropic integer comparison compression]
+\label{lp:anisotropic-theorem}
+Let $w\in\mathbb R^t$ be accessible through signs of rational linear forms,
+and let $T_1,\ldots,T_t$ be positive integers. One can construct
+$F\in\mathbb Z^t$ such that
+\[
+ \operatorname{sgn}(a^\top F)=\operatorname{sgn}(a^\top w)
+ \quad\text{whenever }a\in\mathbb Z^t\text{ and }|a_i|\le T_i,
+\]
+with
+\begin{equation}
+ \log_2(2+\|F\|_\infty)
+ =O\left(t^2+\sum_i\log_2(2T_i)\right).
+ \label{lp:anisotropic-bound}
+\end{equation}
+The number of rational operations and sign queries, and the lengths of
+all query coefficients, are polynomial in the displayed parameters.
+\end{theorem}
+\begin{proof}
+Put $Q=\prod_iT_i$, $\mathcal L_0=\operatorname{diag}(T_i^{-1})\mathbb Z^t$,
+and $w'=\operatorname{diag}(T_i)w$. Relevant comparison vectors are
+$a'=\operatorname{diag}(T_i^{-1})a\in\mathcal L_0$ with
+$\|a'\|_2\le t$. Maintain a primitive lattice
+$\mathcal L=\mathcal L_0\cap V$ with a basis of norms at most
+$L_0=2^{2t}t^2$. After any restriction, apply LLL and retain the prefix
+ending at the last Gram--Schmidt vector of norm at most $t$. Every vector
+of norm at most $t$ lies in this prefix, because its last nonzero basis
+coefficient otherwise has a projection longer than $t$. The LLL
+inequalities make every retained basis vector shorter than $L_0$.
+
+If the projection of $w'$ onto $V$ vanishes, stop. Otherwise normalize it
+by its largest coordinate magnitude, obtaining $u$ with
+$1\le\|u\|_2\le\sqrt t$. Put $\epsilon=1/(8t)$. Fix a power of two
+$C_{\max}\ge Q(2^t/\epsilon)^{t+1}$. Bounded sign queries produce a rational
+$\widetilde u\in V$ with
+$\|u-\widetilde u\|_2\le\epsilon/(2C_{\max})$.
+For successive $C=1,2,4,\ldots,C_{\max}$ apply LLL to
+\[
+ \{(q\widetilde u-z,q/C):q\in\mathbb Z,\ z\in\mathcal L^*\}.
+\]
+Its determinant is $1/(C\det\mathcal L)\le Q/C$, so the standard LLL
+first-vector bound guarantees a returned nonzero vector of norm
+$\lambda\le\epsilon$ by the final scale. Use the first successful scale.
+If $q=0$, integrality of $z\cdot a'$ and
+$|z\cdot a'|\le t\epsilon<1$ show that every relevant vector is orthogonal
+to $z$. Restrict to that kernel without recording a digit. Otherwise
+choose $q>0$. Then
+\[
+ \|qu-z\|_2\le2\epsilon,\qquad \|z\|_2\le3tq,
+\]
+because $q/C\le\lambda$ and $C\le C_{\max}$. Each nonzero integer
+$z\cdot a'$ has the same sign as $u\cdot a'$, since their discrepancy
+after multiplication by $q$ is at most $2t\epsilon<1$.
+Record $(z,q)$, restrict to $z^\perp$, and take the short prefix above.
+Every step lowers the rank.
+
+The decisive estimate charges $q$ to the rank actually removed. Let
+$\mathcal L_+$ be the new lattice, let $d$ be the rank drop, and put
+$\Delta=\det\mathcal L_+/\det\mathcal L$. Primitivity gives
+\[
+ \det(\mathcal L^*\cap\operatorname{span}(\mathcal L_+)^\perp)=\Delta.
+\]
+This follows by extending a primitive sublattice basis and dualizing its
+orthogonal quotient. Since $z$ is in this dual sublattice, the projection
+of $\widetilde u$ onto $\operatorname{span}(\mathcal L_+)$ has norm at most
+$\lambda/q$. The corresponding rank-$(d+1)$ sublattice of the approximation
+lattice has determinant at most $\sqrt2\Delta\lambda/q$. Minkowski's
+bound there and the LLL approximation in the full rank imply
+\[
+ \lambda\le2^{t/2}\sqrt{d+1}
+              (\sqrt2\Delta\lambda/q)^{1/(d+1)}.
+\]
+When $q>0$, the first successful scale is greater than one, because
+$q/C\le\lambda\le\epsilon<1$ excludes $C=1$. Thus a preceding,
+unsuccessful scale exists. It implies
+$\lambda>\epsilon/2^{t/2+1}$: doubling the last coordinate changes norms
+by at most two, and LLL approximates the shortest vector by at most
+$2^{t/2}$. Combining these two inequalities gives
+\begin{equation}
+ q\le\Delta P_0^d,\qquad P_0=2^{2t+5}t(t+1).
+ \label{lp:rank-drop}
+\end{equation}
+All constants are deliberately rounded upwards.
+
+For a silent step, projection of a short basis onto the quotient gives
+$\det\mathcal L/\det\mathcal L_+\le L_0^d$ by Hadamard's inequality.
+The initial determinant is $1/Q$, and the final determinant is at most
+$L_0^t$. Multiplying~\eqref{lp:rank-drop} therefore yields
+\[
+ \prod q\le P_0^t L_0^{2t}Q.
+\]
+Combine the recorded digits in reverse order, starting with $f=0$, $U=1$,
+and replacing
+\[
+ f\leftarrow(2tU+1)z+f,
+ \qquad U\leftarrow10t^3qU.
+\]
+The bound $\|z\|_1\le3t^2q$ preserves $\|f\|_1\le U$.
+For each comparison its first nonzero digit dominates the remaining tail,
+so its sign is preserved with absolute margin at least one. Comparisons
+whose digits all vanish lie in the final zero subspace. The product bound
+shows that $\log(2+\|f\|_1)=O(t^2+\log Q)$.
+
+Finally round $f$ to denominator $G=8t^2$ and project onto the complement
+of that zero subspace. This changes every relevant inner product by less
+than $1/2$ and preserves all zeros. If a short basis of the zero lattice
+is $B=\operatorname{diag}(T_i^{-1})A$ with integral $A$, then
+$D_0=Q^2\det(B^\top B)$ is a positive integer at most $Q^2L_0^{2t}$,
+and $D_0$ times its orthogonal-complement projector is integral.
+Cauchy--Binet proves both assertions: each term has denominator dividing
+$Q^2$; the same argument applied to a rank-one perturbation proves the
+projector assertion. For a zero-dimensional lattice take $D_0=1$.
+Multiplying the projected vector by $GD_0Q$ and then by
+$\operatorname{diag}(T_i^{-1})$ produces the required integral $F$.
+Its magnitude is at most
+$tQ^3L_0^{2t}(G(10t^3P_0L_0^2)^tQ+1)$, whose logarithm gives
+\eqref{lp:anisotropic-bound}.
+
+All stored bases, duals and projections have polynomial rational length.
+Primitive kernels are computed by extended Euclid on the one integral
+row $z^\top B$; its unimodular transformation gives an integral kernel
+basis. There are at most $t$ rank reductions and polynomially many tested
+scales. LLL and bounded rational bisection therefore give the stated
+algorithmic and sign-query bounds~\cite{lll1982}. No magnitude bound on
+$w$ is needed.
+\end{proof}
+
+\subsection{Decoding before compression, with complete request costs}
+\label{lp:decoded}
+
+Fix a type precision $K$. Choose $h=\eta^{-1}$ as a power of two at least
+$4D_*2^K$, and put
+\[
+ \Lambda_*=K+\lceil\log_2(D_*+1)\rceil+10,\quad
+ A_*=2^K(D_*+4)h,\quad M_*=(D_*+1)A_*^{D_*+1}.
+\]
+Thus $\log h=O(\Lambda_*)$ and $\log M_*=O(D_*\Lambda_*)$.
+The common-scale construction in OpenAI~\cite[Section~5, common-scale and
+extension lemmas]{openai2026}, applied to $s=|J|<D_*$ learned proxies,
+gives
+\begin{equation}
+ v_J=Z\lambda+r_J,
+ \qquad v_u=b_u^\top\lambda+e_u^{\rm old},
+ \label{lp:peeling}
+\end{equation}
+where $Z$ and accepted $b_u$ are integral, $\|r_J\|_\infty\le H$,
+$|e_u^{\rm old}|\le sH+2$, and
+$\log(2+\|Z\|_\infty)+\log H=O(D_*^2\Lambda_*)$.
+The request test succeeds whenever $v_u$ is within two of a signed subset
+sum on $J$; in that case $b_u=Z^\top c^*$ for a vector
+$c^*\in\{-1,0,1\}^s$. This implication follows by uniqueness of each
+prefix digit in the common-scale construction.
+
+Instead of storing the large radix expression in those scales, solve
+$Z^\top c=b_u$ approximately in coefficient norm and verify the equation
+exactly. The following explicit procedure suffices. Set $P_*=D_*2^{D_*}$,
+$W_*=2P_*$, and LLL-reduce the integer graph lattice with basis
+$(W_*Z^\top,I_s)^\top$. For target $(W_*b_u,0)$, perform descending
+nearest-plane rounding using fixed dyadic approximations to its
+Gram--Schmidt functionals. The approximations need only
+$O(D_*^2\Lambda_*)$ bits. They can be chosen so that each descending
+coefficient has error at most $1/8$ before nearest rounding and hence
+residual coefficient at most $5/8$ afterwards. Explicitly, choose
+$\beta_0$ to bound the lengths of both the graph-basis entries and the
+target $(W_*b_u,0)$. Both have $O(D_*^2\Lambda_*)$ bits, since accepted
+digits have that length and $\log W_*=O(D_*)$. Set
+\[
+ b_0=\beta_0+D_*+\lceil\log_2(2D_*+1)\rceil+2,
+ \quad p=b_0+D_*+\lceil\log_2(64D_*)\rceil+4
+\]
+and round the Gram--Schmidt functionals and coefficients to denominator
+$2^p$. The LLL bounds $\|b_j^*\|^2\ge2^{-(j-1)}$ and
+$|\mu_{ij}|\le1/2$ imply inductively that the selected integer coefficients
+have magnitude below $2^{b_0+D_*+2}$; the sum of all rounding errors is
+then less than $1/8$ by this choice of $p$.
+
+For completeness, such approximate nearest-plane rounding has factor
+$(5/3)2^{s/2}$. At the largest coefficient where its answer differs from a
+closest lattice point, the closest residual coefficient has magnitude at
+least $3/8$. Earlier squared Gram--Schmidt lengths sum to at most
+$(2^s-1)$ times that length. Comparing the algorithm's coefficients,
+which have magnitude at most $5/8$, proves the factor. If a signed solution
+$c^*$ exists, its graph point is within $\sqrt s$ of the target. Hence the
+returned graph point is at distance less than $W_*$, and its first block,
+an integral multiple of $W_*$, must vanish. Its lower block satisfies
+$\|c\|_1\le(5/3)s2^{s/2}\le P_*$. Accept precisely when
+\begin{equation}
+ Z^\top c=b_u\quad\hbox{and}\quad\|c\|_1\le P_*.
+ \label{lp:decode-test}
+\end{equation}
+Thus every failure still enlarges the dissociated set; neither an exact
+closest-vector algorithm nor signed-subset enumeration is required.
+
+Subtracting the two expressions in~\eqref{lp:peeling} gives
+$e_u=v_u-c^\top v_J$ with $|e_u|\le E_*=(s+P_*)H+2$.
+Round it to the $h^{-1}$ grid, obtaining $\bar e_u$ within $\eta$ of
+$e_u$ and within $[-E_*,E_*]$. At the beginning of the stage apply
+Theorem~\ref{lp:anisotropic-theorem} to $(v_J,1)$ with coefficient bounds
+\[
+ T_j=hM_*P_*\ (j\in J),\qquad T_0=hM_*(E_*+1).
+\]
+The resulting integer vector $(F_J,F_0)$ has $F_0>0$, since the sign
+of its last coordinate is preserved. Answer the request by
+\begin{equation}
+ f_u=c^\top F_J/F_0+\bar e_u.
+ \label{lp:proxy-answer}
+\end{equation}
+Any affine form of coefficient one-norm at most $M_*$ in the answers,
+after multiplication by $h$, is a form in $(v_J,1)$ within the displayed
+anisotropic box. Its sign is therefore preserved. Consequently
+$f_S\sim_{M_*}g_S$ for every set of answered coordinates, where
+$g_u=c^\top v_J+\bar e_u$ satisfies $|g_u-v_u|<\eta$.
+This argument holds simultaneously for adaptive requests.
+
+There are $s$ coordinates with logarithmic bound $O(D_*\Lambda_*)$ and
+one coordinate with bound $O(D_*^2\Lambda_*)$. The anisotropic theorem
+therefore gives a common denominator and numerator bound $U_*$ for
+all answers with $\log U_*=O(D_*^2\Lambda_*)$.
+The source extension lemma applies to their preserved $M_*$-type.
+Its rational-size estimate can be sharpened as follows. For this proof,
+extend the learned set to a maximal dissociated set, whose size is less
+than $D_*$. After fixing answered coordinates with common denominator
+$q\le U_*$, the eliminated system has fewer than $D_*$ remaining
+variables, integer coefficient row norm at most $A_*$, and right-side
+numerator at most $A_*U_*$. Add a strict-margin variable $t$ constrained
+by $0\le t\le1$ and choose an orthant containing a feasible point of
+positive margin. The resulting polyhedron is pointed, and its bounded
+margin objective attains a positive maximum at a vertex. Its dimension,
+including $t$, is at most $D_*$, and the added margin coefficient
+increases the row norm to at most $A_*+1$. Cramer's rule is linear in the right-side column, so its coordinate
+numerators are bounded by $D_*U_*(A_*+1)^{D_*}$, rather than by a power
+of $A_*U_*$. Its common denominator is already a multiple of $q$.
+Restoring each missing coordinate as a signed sum and one grid offset
+gives the full extension bound
+\begin{equation}
+ F_*=(D_*^2+3)U_*(A_*+1)^{D_*}h,
+ \qquad \log F_*=O(D_*^2\Lambda_*).
+ \label{lp:full-extension-size}
+\end{equation}
+Hence all answers have simultaneous extensions satisfying
+$f\sim_{2^K}g$ and $\|g-\ell\|_\infty\le2^{-K}$, including every
+unrequested minor. Set the demand radius $R=4F_*$.
+
+\begin{lemma}[Complete compression interface]
+\label{lp:compression-cost}
+For $K=O(\log(N+2))$, all adaptive requests in exact LP recovery admit
+the above implementation with
+\[
+ \log R=\widetilde O(N^4),\qquad
+ T_{\rm compression}=\widetilde O(N^{50}+Q_{\rm req}N^8),
+\]
+where $Q_{\rm req}$ counts both successful and failed requests. Large
+collections use sequential access. On rational input all intermediate
+heights are polynomial, including full unreduced integer pairs when the
+input is supplied in that form.
+\end{lemma}
+\begin{proof}
+We give the implementation accounting, since this separates a complete
+running-time bound from a query bound. All short integer tables may also
+be retained as integer-valued scalar registers. For integral registers
+$A,B$ with $B>0$ and a public bound $|A/B|<2^L$, quotient, remainder and
+nearest rounding cost $\widetilde O(L+1)$ operations: compare successively
+against $B$ times a trial quotient built from powers
+$2^{L-1},\ldots,1$. The comparison outcomes provide any required binary
+output. No input scalar is inspected digit by digit.
+
+At a learned stage, coefficient guards and scale values have explicit
+length $b=O(D_*^3\Lambda_*)$; accepted digits, residual indices and graph
+entries have length $a=O(D_*^2\Lambda_*)$. Retain each learned original
+value once and each scale as an immutable linear form. In the all-small
+case a digit search first rejects quotients outside its allowed
+$O(a)$-bit range; bounded extraction then finds the digit. At most $D_*$
+such searches and a scale scan cost $\widetilde O(D_*a+b)$. In the large
+case cache the corresponding exact monomials once per stage; a bounded
+ratio ladder has the same cost and uses only powers of these immutable
+bases. Each request starts its residual anew.
+
+The dyadic graph decoder performs $O(D_*^2)$ aligned integer dot-product
+operations and $D_*$ nearest-integer extractions of length $O(a)$.
+Its exact verification uses another matrix scan. Its cost is therefore
+$\widetilde O(D_*^2+D_*a)$. For an accepted vector, extract its
+$O(D_*)$-bit coefficient strings only when they are needed as exponents.
+If all proxies are small, the residual is one integer dot product.
+Otherwise form $2^{he_u}$ freshly as a monomial in original dictionary
+values and an integer power of two, and locate its logarithm on the
+promised $O(a)$-bit interval by a squaring ladder and comparisons.
+This costs $\widetilde O(b+D_*a)$. Formula~\eqref{lp:proxy-answer} is one
+additional aligned scan. Thus recurring work, excluding the new original
+minor, is $\widetilde O(D_*^3\Lambda_*)$; the asserted
+$\widetilde O(N^8)$ allowance is conservative.
+
+All current requests in a side decision are minors of one freshly
+constructed paired basis, which is retained across its price attempts.
+A current minor costs $\widetilde O(N^6)$: denominator-cleared Newton
+identities use $O(N^4)$ scalar operations, and scanning the $O(N^2)$-entry
+local workspace for each instruction gives this bound. Learned original
+values remain valid after the current basis changes because their indices
+include their own restrictions and pivots. At most $O(N)$ fresh current
+bases are built, at conservative cost $O(N^9)$ each.
+
+For setup it suffices to retain a deliberately larger bound. In one
+anisotropic stage the lattice dimension is at most $D_*+1$, and the
+public precision is $\beta=O(D_*^2\Lambda_*)$. The classical exact LLL
+instruction bound gives $O(t^6\beta^2)$ integer instructions across all
+rank reductions and tested scales, on $O(t^2\beta)$-bit operands.
+School arithmetic and a full $O(t^4\beta)$-bit workspace scan per bit
+operation give $O(t^{14}\beta^5)$ work. Summing over fewer than $D_*$
+stages gives $O(D_*^{25}\Lambda_*^5)=\widetilde O(N^{50})$.
+Common-scale peeling, graph-table setup and all sign queries fit this
+larger bound. Once their numeric tables have been prepared, converting
+them to integer-valued scalar registers costs only one scan.
+
+The fixed guards are chosen before any proxy. Their maximum exponent
+length is $O(D_*^3\Lambda_*)$. Small proxies use only their short
+rounded integers. A large original dictionary value has
+$|\log_2|x_u||\ge T$ at the public cutoff; its polynomial rational height
+then proves that the numerical value of $T$ is polynomial in the original
+input length. Every large monomial exponent is bounded by a fixed power
+of $T$. Such monomials are formed from original dictionary values, never
+from preceding powered answers, so their unreduced heights stay polynomial.
+The remaining arithmetic is on short integer data or fresh fixed-depth
+determinant expressions. The full extension, dissociation and exact
+output semantics are unaffected by these implementation choices.
+\end{proof}
+
+\subsection{Logarithmic-precision calibration}
+\label{lp:calibration}
+
+Put
+\[
+ \varepsilon_0=\frac1{1024N},\quad
+ P=2\lceil\log_2N\rceil+10,\quad E=40\lceil\log_2(4N+4)\rceil,\quad e=2^{-E}.
+\]
+Set the compression parameter to cover the coefficient norm after elimination:
+\[
+ K=E+\left\lceil\log_2\bigl(2(N+1)(E+5)\bigr)\right\rceil.
+\]
+This precision allows the recursive basis computation below to restore its accuracy at each merge. Since $K=O(\log(N+2))$, Lemma~\ref{lp:compression-cost} applies.
+
+\begin{lemma}[A common reciprocal scaling]
+\label{lp:calibration-lemma}
+For each rational price query $p$, the compressor permits computation of
+a dyadic $N\times2N$ matrix $B$, or a restart, with these guarantees.
+For every finite uninterrupted transcript there is one integer demand
+assignment in $[1,R]$ to each circuit support. For each query there are
+a reciprocal $D$, an ordered column basis $T$, and a row basis $M$ of
+$WD$ such that
+\[
+ M[:,T]=I,\qquad \|M\|_{\max}\le3,
+ \qquad\|B-M\|_{\max}\le2^{-P}.
+\]
+Every slot maximizing a circuit's surplus is at least one third of the
+maximum magnitude of that scaled circuit. The computation makes
+$O(N^2\log(N+2))$ minor requests.
+\end{lemma}
+\begin{proof}
+For every ordered cofactor list $T'$ of $j-1$ columns, form the row
+$c_s=\det B_0[[j],(T',s)]$. For a supported entry with minor index $u(s)$,
+define $\rho_s(y,p)=y_{u(s)}-hp_i$, where $s=(i,h)$.
+Choose a maximum $t$ of $\rho_s(f,p)$, and write
+$w_s=\rho_s(f,p)-\rho_t(f,p)\le0$.
+In unknown lifted prices $\widehat p$, impose
+\[
+ \begin{cases}
+ e\lfloor w_s/e\rfloor\le
+ \rho_s(y,\widehat p)-\rho_t(y,\widehat p)
+ \le e\lceil w_s/e\rceil,&w_s\ge-E,\\
+ \rho_s(y,\widehat p)-\rho_t(y,\widehat p)\le-E,&w_s<-E.
+ \end{cases}
+\]
+Use one finite system containing all cofactor lists; it is a proof object.
+Its price coefficients are signed incidence rows $\pm e_i\pm e_j$,
+including $\pm2e_i$ and zero.
+
+An extreme nonnegative dependence among such rows has an integral generator
+with entries in $\{0,1,2\}$ and support at most $N+1$. Here is the short
+signed-graph argument. An extreme positive support has one-dimensional
+kernel and connected support graph. In the balanced case its rank is one
+less than the number of vertices, so minimum degree two forces a cycle,
+whose dependence has unit magnitudes. In the unbalanced case there is
+one extra edge. Suppressing degree-two vertices gives two unbalanced cycles
+meeting at a vertex or joined by a path; cycle coefficients have magnitude
+one and path coefficients two. A theta support would contain a balanced
+proper cycle and hence could not be minimal. A nonzero loop contributes
+$\pm2$ and obeys the same rule.
+
+After multiplying by $2^E$, elimination therefore produces affine forms
+of coefficient norm at most $2(N+1)(E+5)2^E\le2^K$. Farkas' lemma and
+$f\sim_{2^K}g$ transfer feasibility from $f$ to $g$. Replacing $g$ by
+true minor logarithms changes every cofactor difference by at most $2e$.
+Thus one reciprocal scaling $D_{i,h}=2^{-h\widehat p_i}$ certifies all
+lists at once: above the cutoff the true log difference is within $3e$
+of $w_s$, and below it the difference is at most $-E+2e$. In particular,
+\begin{equation}
+ \left|\frac{|(cD)_s|}{|(cD)_t|}-2^{w_s}\right|\le8e.
+ \label{lp:ratio-approx}
+\end{equation}
+Above the cutoff the derivative bound for $2^x$ gives this estimate;
+below it both terms are at most $2^{-E+2e}$.
+
+Suppose the true magnitude of a designated pivot $u$ is at least half the largest true magnitude. Then $|(cD)_u|/|(cD)_t|\ge1/2$. Divide the dyadic ratio estimates, restore the exact sign and round once to the $e$ grid. The denominator estimate exceeds $1/3$; subtracting the true quotient using its bound two gives absolute error at most $100e$. Zeros and the designated identity block are set exactly.
+
+Fix a common lift and put $A=B_0D$. Freeze columns $F$ giving a nonsingular minor on the first $j_0$ rows. In the span of the first $j_0+k$ rows take the subspace vanishing on $F$. Its dimension is $k$. We compute $k$ new columns $T$ and a dyadic approximation to its basis normalized to the identity on $T$. We require true entries at most two in magnitude and errors at most $100e$. For $k=1$ use the cofactor list for $F$ and its encoded maximizer. This vector is nonzero by prefix independence; scaling multiplies the cofactor row by a common factor in addition to the final column scale. All ratios to its chosen pivot are at most $1+8e$.
+
+For $k>1$ solve first for $k_1=\lfloor k/2\rfloor$ with the same $F$, obtaining $T_1$, and then for $k-k_1$ freezing $F\cup T_1$ on the first $j_0+k_1$ rows. The new frozen minor is nonsingular by eliminating the first $j_0$ pivots and restricting the normalized kernel basis to $T_1$. Write $U$ for the matrix obtained by stacking the two true bases and $\widehat U$ for their dyadic versions. On $T_1,T_2$ their blocks have diagonal identities and zero lower left. Thus $U$ spans the parent space. Use only $\widehat U$ to improve the columns. Starting from $T_1,T_2$, form $V=\widehat U_T^{-1}\widehat U$. If an entry exceeds $3/2$ in magnitude, replace its row's pivot by its column and repeat. Cramer's rule multiplies absolute volume by that entry's magnitude. Volume starts at one and by Hadamard is at most $(3\sqrt k)^k$. Hence $O(k\log(2k))$ swaps suffice.
+
+At termination $V$ has entries bounded by $3/2$. Writing $J=\widehat U[:,(T_1,T_2)]$ gives $\widehat U_T^{-1}=V[:,(T_1,T_2)]J^{-1}$. The inverse $J^{-1}$ negates the upper off-diagonal block. In the maximum row-sum norm this bounds $\|\widehat U_T^{-1}\|_\infty$ by $2N(1+3N)$. For $\Delta=U-\widehat U$,
+\[
+ U_T^{-1}U-V=(I+\widehat U_T^{-1}\Delta_T)^{-1}\widehat U_T^{-1}(\Delta-\Delta_TV).
+\]
+Here $\|\Delta\|_\infty\le200Ne$, $\|V\|_\infty\le3N$. The inverse on the right exists and has norm at most two by the geometric series. These estimates give error less than $1/2$, so the new true basis is bounded by two. Refresh each row from prefix $j_0+k$ and columns $F\cup(T\setminus\{u\})$. Its cofactor list spans the line vanishing on these columns, since adjoining $u$ gives a nonsingular minor. Dividing by its $u$ entry gives exactly the normalized row. The half-maximum test applies and restores the error $100e$ regardless of recursion depth. The argument holds for every lift of the completed prefix, including calls before an abort. Start at $(j_0,k)=(0,N)$. The output error $100e$ is below $2^{-P}$.
+
+The list lengths sum to $O(N^2)$ at each of $O(\log(2N))$ depths, since the $k$'s sum to at most $N$. Max-volume arithmetic uses short input. Recompute Gauss--Jordan on the pivot matrix with the remaining columns as right sides, reducing each rational entry after an elementary update. Entries of partial elimination are ratios of bordered minors (Schur complements); solved entries are Cramer ratios on the eliminated block. Clearing the common dyadic input denominator and applying Hadamard gives $O(N\log(2N))$ bits even before reduction of a bounded-arity update. School division and Euclid take $\softO(N^3)$ bit work per update (remainders halve within two divisions). Sequential scans permit even $O(N^4)$ visited entries per solve. There are at most $O(N^2\log(2N))$ solves, for $\softO(N^9)$ total.
+
+Every circuit support has a cofactor representative: the columns outside
+that support have rank $N-1$. Fix such a representative and assign
+$a_s=1+F_*+\lfloor f_{u(s)}\rfloor$. The extension bound gives
+$1\le a_s\le1+2F_*\le R$. A surplus-maximizing slot lies within one
+encoded log unit of the cofactor maximum. Its true scaled magnitude is
+therefore at least $2^{-1-6e}\ge1/3$ times the maximum. These demands
+are fixed by the transcript's common extension. The recursive refreshes give the stated request bound.
+\end{proof}
+
+The identity pivot block removes the large coefficient box in the original
+calibration: every $v\in WD$ with $\|v\|_\infty\le1$ has row
+coefficients $v_T\in[-1,1]^N$. Define the rational candidate set
+\[
+ \mathcal B=\{\xi B:\|\xi\|_\infty\le1,
+                -\varepsilon_0\le(\xi B)_s\le2\text{ for every slot }s\}.
+\]
+For coordinate $i$ we test the additional inequality $(\xi B)_{i,+}\ge1/4$. The bounded-iteration test below returns a positive label upon finding a feasible point and a negative label upon timeout.
+
+\begin{lemma}[Exact labels from the short basis]
+\label{lp:labels}
+These labels are consistent with every nonnegative circuit hypothesis.
+Given the calibrated basis $B$, all labels for one query cost $\widetilde O(N^{7})$ bit operations. Including calibration, each query costs $\widetilde O(N^{10})$ charged operations outside shared setup.
+\end{lemma}
+\begin{proof}
+For $y=\xi B$, put $y_* =\xi M$. Then
+$\|y-y_*\|_\infty\le\delta_0:=N2^{-P}\le\varepsilon_0$ by summing
+row errors. The reciprocal orthogonality identity gives
+\[
+ \left|\sum_i y_{i,+}y_{i,-}\right|
+ \le5N\delta_0\le5/1024;
+\]
+each product changes by at most $4\delta_0+\delta_0^2\le5\delta_0$.
+If opposite slots of one coordinate both attained $1/4$, the midpoint
+of their two candidates would have both entries at least
+$(1/4-\varepsilon_0)/2\ge1/10$. Every other pair contributes at least
+$-2\varepsilon_0$, so the sum would be at least
+$1/100-2N\varepsilon_0=1/100-1/512>5/1024$, a contradiction.
+For a visible nonnegative circuit, normalize its maximum magnitude to one and take $9/10$ times its coefficients in the true normalized basis. This witness has slack at least $\delta=1/(4096N)$ in every inequality for the visible sign: its designated entry before approximation is at least $3/10$, and the basis error is at most $100Ne$. Write each constraint as $a\cdot\xi\le h$, with $\|a\|_2^2\le16N$. Start at zero. On finding a violated constraint, subtract $\delta a/(16N)$ from $\xi$. The squared distance to a witness of slack $\delta$ falls by at least $\delta^2/(16N)$ per update and starts at most $N$. Thus $2+\lceil16N^2/\delta^2\rceil$ tests suffice. A visible positive circuit precludes timeout, and a visible negative circuit precludes feasibility by the opposite-slot bound. All updates have a common denominator of bit length $O(\log(N+2))$, and their number bounds the magnitude of the iterates. A scan takes $\softO(N^2)$ bit operations, giving $\softO(N^7)$ for all coordinates. Including the $\softO(N^2)$ minor requests at $\softO(N^8)$ each and the basis arithmetic gives $\softO(N^{10})$ per proposal outside shared setup.
+\end{proof}
+
+\section{Sequential price histories and exact LP recovery}\label{lp:schedule}
+
+The price search must account for the cost of maintaining past comparisons on sequential tapes. We first give an arrangement traversal used by the update algorithm in Appendix~\ref{app:sequential}. We then show how a successful price search yields the certificates of Theorem~\ref{thm:lp-main}.
+
+\subsection{Sequential evaluation on every arrangement face}
+\label{lp:face-evaluation}
+
+The signs of the historical comparisons are constant on each relatively open face of their arrangement. The traversal below lists the faces, including ties, and records the changes in signs as it moves between them.
+
+Fix a dimension $q$, a bounded full-dimensional box, and the finite family
+of coordinate and pair-difference normals. Coalesce coincident comparison
+planes and retain their comparison occurrences. Let $L$ count the planes and their comparison occurrences. A face is relatively open and
+may have any dimension, including zero. The box walls are included among
+the planes.
+
+\begin{lemma}[Sequential traversal of an arrangement]
+\label{lp:all-faces}
+There is a sequential traversal that visits every face in $\widetilde O((L+1)^q)$ charged operations and lists every comparison sign that changes between consecutive visits. Each plane changes sign on $O((L+1)^{q-1})$ steps of the traversal.
+\end{lemma}
+\begin{proof}
+Sort the thresholds in each fixed normal direction. Enumerate every
+independent $q$-tuple of planes, solve its constant-dimensional linear
+system, and retain its intersection if it lies in the box. There are
+$O((L+1)^q)$ candidate vertices, by the number of tuples. Every vertex
+occurs because its tight normals span the ambient space. Deduplicate
+vertices by sequential lexicographic sorting.
+
+At each vertex, locate its projection in every directional threshold list
+by one bulk merge. There is at most one incident plane in each direction,
+because distinct parallel planes do not meet. Thus only constantly many
+planes pass through a vertex. Enumerate their feasible local sign patterns,
+including zero signs and inward conditions on box walls. Feasibility is
+a constant-size homogeneous linear system: every strict inequality may
+be scaled to have right-hand side one, so ordinary constant-dimensional
+elimination suffices. A feasible direction gives the indicated face at
+a sufficiently small positive distance from the vertex.
+
+Encode each face by one plane index or one open-interval index in each
+direction. The code specifies all comparison signs and identifies a
+convex relatively open face. Every bounded face has a closure vertex,
+so all faces are generated. Deduplicate their constant-length codes and
+join them with the threshold lists to obtain their defining bounds.
+At every vertex join every pair of incident generated faces, retaining
+the common closure vertex as an edge witness. The resulting graph has
+$O((L+1)^q)$ edges, because only constantly many germs occur per vertex.
+It is connected: a segment between two points of the box traverses a
+sequence of faces, and consecutive closures meet in a bounded face that
+has a vertex. Across an edge only planes through its witness can change
+sign.
+
+For completeness, a sequential spanning-tree traversal is available
+within this bound. Give graph edges distinct integer ranks. Each current
+component chooses its least-ranked outgoing edge. These choices are
+acyclic after duplicate mutual choices are identified: the largest edge
+on any longer cycle could not have been chosen by either incident
+component, since both have a smaller cycle edge. Label the resulting
+trees by pointer doubling through sort-and-join passes. Each new component
+contains at least two old components, so logarithmically many phases
+suffice. Retain the chosen original edges. For the resulting spanning
+tree, replace each edge by its two directed darts, cyclically order the
+darts at each vertex, and take the next dart at the head of the current
+dart. These successors form one Euler tour; removing and restoring a leaf
+proves this assertion by induction. Break the tour at one dart, rank the
+resulting list by pointer doubling, and sort by rank. The walk visits
+every face and has length linear in the graph size. All sorting keys and
+list identifiers have logarithmic length.
+
+A fixed geometric plane contains $O((L+1)^{q-1})$ arrangement vertices,
+because each is obtained by adding $q-1$ independent planes. Consequently
+that plane changes sign only this many times, up to a fixed factor,
+along the tree walk. Join these events with its comparison occurrences.
+Their multiplicities sum to at most $L$, so the total number of changed comparison occurrences is $O((L+1)^q)$. Sorting by traversal time lists the changes in the claimed bound.
+\end{proof}
+
+Appendix~\ref{app:sequential} uses this traversal on a comparison plane and within each face that a new comparison splits.
+
+\subsection{Exact certificate recovery}
+\label{lp:recovery}
+
+\paragraph{Algorithm: exact witness in a subspace.}
+Given a fixed basis of $C$ and target coordinate $i$, first make one side
+decision and select its indicated side. For each $j\ne i$, tentatively
+impose the restriction $v_j=0$ and retain it exactly when another side
+decision says that a nonnegative witness at $i$ survives. Reconstruct each
+trial freshly from the same fixed master basis by~\eqref{lp:schur-basis}.
+After all coordinates have been considered, compute the remaining line
+by exact linear algebra and orient its generator to be positive at $i$.
+
+Every rejected restriction stays infeasible as later restrictions shrink
+the subspace. Thus a surviving nonnegative witness is positive on every
+unrestricted coordinate. If the final subspace had dimension greater
+than one, it would contain a nonzero direction vanishing at $i$.
+Move from a witness along a sign of that direction until the first
+positive coordinate vanishes. The new nonnegative witness would contradict
+a rejected restriction. Hence the final space is a line and the algorithm
+returns its exact circuit. It uses at most $N$ side decisions, and its
+restarts are counted additively by~\eqref{lp:attempts}.
+
+\paragraph{Algorithm: solve the original linear program.}
+For the input $\max\{c^\top x:Ax\le b\}$, with $m$ inequalities and
+$n$ variables, execute the following exact feasibility computations.
+\begin{enumerate}
+\item Test $Ax\le b$. Return its Farkas certificate if infeasible;
+      otherwise retain a feasible point.
+\item Test $Ar\le0$ and $c^\top r\ge1$. A feasible solution is an
+      improving ray, which is returned with the retained feasible point.
+\item Otherwise solve
+\[
+ Ax\le b,\quad y\ge0,\quad A^\top y=c,\quad
+ b^\top y=c^\top x,\quad b-Ax+y>0.
+\]
+      Return the resulting strictly complementary primal--dual pair.
+\end{enumerate}
+Duality and strict complementarity guarantee feasibility in the last
+case. Equalities are eliminated before homogenization. In any system of
+$p$ weak inequalities in free variables, use the slack subspace
+\[
+ C=\{(\alpha b-Ax,\alpha):x\text{ free},\ \alpha\in\mathbb R\}
+   \subseteq\mathbb R^{p+1}.
+\]
+A nonnegative witness positive at the last coordinate yields a feasible
+point by division by $\alpha$. A witness in its orthogonal complement
+has the form $(y,-b^\top y)$ with $A^\top y=0$, and yields
+$y\ge0$, $b^\top y<0$. Its circuit support has at most
+$1+\operatorname{rank}A$ inequalities, as also follows from a minimal
+positive dependence in the augmented columns.
+
+The first two slack dimensions are $m+1$ and $m+2$. After eliminating
+its equalities, the third system has $2m$ weak and $m$ strict inequalities.
+Homogenize with a variable $\alpha\ge1$ and replace every strict slack
+by a lower bound of one. Scaling a feasible strict solution proves the
+forward implication; division by $\alpha$ proves the reverse. There are
+$3m+1$ weak inequalities, so the third slack dimension is $3m+2$.
+Only a constant number of basis constructions and final solves involve
+the original dimension $m+n+2$. A conservative determinant-based
+implementation charges $O((m+n+2)^9)$ for them. The repeated pricing and
+recovery tasks have dimension at most $3m+2$; their fresh small-dimensional
+basis operations cost only $O(N^{10})$ in total.
+
+\begin{proof}[Proof of Theorem~\ref{thm:lp-main}]
+Lemmas~\ref{lp:calibration-lemma} and~\ref{lp:labels} make every
+nonnegative circuit a consistent signed-price hypothesis with demands
+at least one. The certified price algorithm of Section~\ref{sec:transport}
+therefore returns a price whose sign identifies the side at every
+coordinate. Its simultaneous minor extension covers the entire completed
+transcript, including unrequested circuit minors. The exact recovery
+algorithms then give the three stated alternatives.
+
+The charge calculation in Section~\ref{sec:transport} bounds the
+work over all pricing and recovery attempts by $O(N^{60.71})$.
+Substituting $N\le3m+2$ and adding the fixed original-dimensional algebra
+gives the displayed bound. Long scalars are accessed only through the
+permitted operations, and all explicit strings and sequential movements
+are charged.
+
+For heights, each restricted basis is reconstructed from its fixed master,
+each compression power uses an original dictionary value with the proved
+guard, and each short-data computation has its explicit polynomial
+capacity. Appendices~\ref{app:sequential} and~\ref{app:hierarchy} bound the unreduced heights
+in the affine price histories. The shared market construction keeps the
+price grid fixed, and exact final linear algebra adds a fixed number
+of determinant layers. These properties give polynomial rational heights
+throughout the computation.
+\end{proof}
+
+\subsection{An explicit reference bound for the original parameters}
+\label{lp:reference-bound}
+
+The polynomial in the source theorem is not a uniquely determined numerical
+exponent: the cost depends on how its polynomial-time subroutines are
+implemented. The following bound concerns one specified implementation,
+retaining the source's original precision, compression extension, expert
+coordinates, return constants, and lexicographic price choice. It provides
+a quantitative point of comparison for Theorem~\ref{thm:lp-main}.
+
+\begin{lemma}[A conservative original-parameter bound]
+\label{lp:baseline-704}
+The original-parameter algorithm of OpenAI~\cite{openai2026} has a
+deterministic implementation with complete charged cost
+$O((m+n+2)^{704})$ and the source's exact certificate and rational-height
+guarantees. The exponent $704$ is an upper bound from the accounting here;
+it is neither an exponent stated by the source nor a lower bound on its
+possible implementations.
+\end{lemma}
+\begin{proof}
+The source uses branch count $r_0=2^{19}+1$ and path expansion $5/4$.
+Define $p_0=\log r_0/\log(5/4)$. The exact integer comparison
+$(2^{19}+1)^8 4^{473}<5^{473}$ proves $p_0<473/8$.
+Its original compression has dissociation cap $O(N^6)$, type precision
+$O(N^3)$, and logarithmic extension size fourth order in the cap and
+linear in the type precision. Thus its demand radius has
+$\log R=O(N^{27})$. The root repetitions multiply the recursion-tree
+bound by $O(\log R)$, giving $Q=O(N^{p_0+27})$ probes per uninterrupted
+run. Each original wealth update adds only a constant number of binary
+places to its common denominator. The full wealth length is consequently
+$B=O(Q)$.
+
+The original experts have four tuple slots and an independently guessed
+pivot demand, hence five numerical guess coordinates and
+$\widetilde O(N^5)$ discrete groups. Maintain their nonempty arrangement
+cells, with exact weights, counts and first moments. After $Q$ comparisons
+there are $\widetilde O(N^5Q^5)$ such cells, including equality faces.
+At a trial price, prepare the bounded integer comparison thresholds once
+per group, integrate counts and moments over the refined cells, and then
+evaluate the resulting affine expressions at that price. This separates
+short integer cell arithmetic from the longer trial-price coordinates.
+Exact weighted integration costs $\widetilde O(N^5Q^5B)$ per value or
+subgradient call; fixed-dimensional counts were proved above. The
+remaining group work is smaller because $Q\ge N$.
+
+For the exact lexicographic choice, let $\tau$ be the common positive
+wealth grid and let $M$ be the integral price-box radius. After fixing
+previously selected coordinates, choose the next coordinate $y_j$ by
+minimizing $\Phi(y)+\epsilon y_j$, where the positive dyadic $\epsilon$
+is between $\tau/(32M)$ and $\tau/(16M)$. These bounds reserve the
+primary objective gap before comparing the next coordinate. Arrangement
+vertices remain half-integral after earlier coordinate pins. Their
+primary objective values lie in $(\tau/2)\mathbb Z$, by the common
+wealth grid. Between two vertices the perturbation changes an objective
+difference by at most $2M\epsilon$, which is at most $\tau/8$ by the
+choice of $\epsilon$. Thus every minimizing vertex first minimizes
+$\Phi$ and then $y_j$, and every other vertex has perturbed gap at least
+$\epsilon/2$. The latter bound follows either from the primary objective
+gap or from a half-integer difference in $y_j$.
+
+Compute a feasible point of perturbed gap at most
+$\zeta:=\epsilon/(64M)$; this choice fixes the approximation tolerance.
+Writing the point as a convex combination of vertices of its arrangement
+cell intersected with the integer box shows that nonoptimal vertices have total coefficient at most
+$2\zeta/\epsilon$. Therefore its $j$th coordinate is within
+$4M\zeta/\epsilon=1/16$ of the least optimal coordinate; this follows
+from the box diameter and the definition of $\zeta$, respectively.
+Round to the nearest half-integer, pin that coordinate, and repeat.
+The bit length of every tolerance is $O(B)$, so the ellipsoid proof in
+Lemma~\ref{lem:sequential-market} uses $O(N^2B)$ calls in each of at
+most $N$ such minimizations. The resulting $O(N^3B)$ oracle calls prove
+per-proposal cost
+$\widetilde O(N^8Q^5B^2)$; its polynomial matrix work is smaller.
+
+There are at most $Q$ proposals per run, $O(N^6)$ compression restarts,
+and $O(N)$ side decisions for exact recovery. The resulting market cost is
+\[
+ \widetilde O(N^{15}Q^6B^2)
+ =\widetilde O(N^{15}Q^8)
+ =\widetilde O(N^{231+8p_0}).
+\]
+The first equality uses $B=O(Q)$; the second substitutes the value of $Q$.
+Since $p_0<473/8$, the last exponent is strictly below $704$.
+
+Here is an explicit bound for the other work. Write $D$ for the source's
+dissociation cap and $\Lambda$ for its type precision plus the logarithm
+of $D$. The original orders are $D=O(N^6)$ and $\Lambda=O(N^3)$, by the
+specified parameters. Its common-scale coefficient guards have length
+$O(D^3\Lambda)$. A logarithmic sign query evaluates at most $D$ original
+minors and guarded powers, so school arithmetic charges
+$O(D^7\Lambda^2)$ operations; this substitutes the squared guard length
+into the $D$ evaluations. A request has at most $D$ digits, each found
+by $O(D^2\Lambda)$ comparisons, and a final residual search of no greater
+order. Its cost before memory access is consequently
+$O(D^{10}\Lambda^3)$, by multiplying the sign-query count and cost.
+All scale, digit, and LLL arrays occupy $O(D^5\Lambda)$ bits. Charging
+a scan of that entire workspace for each preceding operation gives
+$O(D^{15}\Lambda^4)=O(N^{102})$ per request; the equality substitutes
+the original values of $D$ and $\Lambda$.
+
+For rebuilding, each of at most $D$ peeling stages uses a rank-$D$
+integer lattice with $O(D^2\Lambda)$-bit entries. The classical LLL
+bound of $O(r^4\beta)$ integer instructions on $O(r\beta)$-bit
+operands~\cite[Proposition~1.26]{lll1982}, followed by school arithmetic,
+gives $O(D^{12}\Lambda^3)$ bit work per stage. The bound follows by
+substituting the lattice rank and entry length. Multiply by $D$ stages,
+at most $D$ rebuilds, and the workspace scan: the total is
+$O(D^{19}\Lambda^4)=O(N^{126})$ per side decision. The equality again
+substitutes the original parameter orders. A label uses $O(N^2)$ minor
+requests. All requests, restarts, and recovery decisions thus cost at
+most $\widetilde O(N^{138+p_0})$, and all rebuilding and exact recovery
+cost at most $\widetilde O(N^{127})$. These bounds multiply respectively
+by the proposal count, restart cap, and recovery count already charged
+above. Short label feasibility tests and original-dimensional algebra
+are smaller. Every subordinate term is below the market bound.
+The strict margin absorbs fixed logarithmic factors. All operations use
+the same guarded original-value arithmetic, so exact certificates and
+polynomial rational heights are preserved.
+\end{proof}
+
+
+\section{Fixed points of contractions in the maximum norm}
+\label{sec:fixedpoints}
+
+The price problem also captures fixed-point computation.  Its advantage
+here is that it uses signs of movement at coordinates of greatest error;
+it does not repeatedly apply a map whose contraction gap may be
+exponentially small.  We first give the reduction with explicit precision.
+We then improve the price search by coupling its proof distribution to
+the rank that selects the next threshold.  Finally, a grouped schedule
+balances the cost of branching against the cost of maintaining experts.
+
+Let $n$ be a positive integer, let $b,k$ be nonnegative integers, and let
+$C$ denote the cube $[-1,1]^n$.  An evaluation oracle for a self-map $f$
+of $C$ accepts a dyadic point of $C$ and an integer precision $s$ and
+returns a point of $C$ with $s$ fractional bits in every coordinate and
+maximum-norm error at most $2^{-s}$.  Dimensions and the precision
+parameters are given in unary, as in OpenAI's contraction theorem (Section~8)
+\cite{openai2026}.  Write $v$ for the unique fixed point when $f$ is a
+contraction, and define the precision length
+\begin{equation}
+ L=2+b+k+\lceil\log_2(n+2)\rceil.
+ \label{eq:fp-length}
+\end{equation}
+This definition includes the requested accuracy, the logarithm of the
+inverse contraction gap, and the length of a coordinate index.
+
+Suppose $f$ has Lipschitz constant at most $1-2^{-b}$ in the maximum norm. If $Q_f$ is the
+number of evaluations and $T_f(n,s)$ bounds the internal work of one
+evaluation at precision at most $s$, the same execution has total work
+\[
+ T_{\rm total}\le T_{\rm ext}+Q_f T_f(n,b+k+4).
+\]
+This adds the internal evaluator work to the already charged external work.
+
+\subsection{A tie-sensitive reduction to signed prices}
+
+The following reduction is the one in OpenAI's Section~8, with its
+rounding margins retained explicitly.  Let $\Pi$ be coordinatewise
+clipping to $C$.  Set the contraction gap, target error, and price scale by
+\begin{equation}
+ \gamma=2^{-b},\qquad \varepsilon=2^{-k},\qquad
+ s=b+k+4,\qquad \Delta=2^{-s}=\gamma\varepsilon/16,
+ \qquad R=2/\Delta.
+ \label{eq:fp-scale}
+\end{equation}
+The first three equalities define the gap, accuracy, and query precision;
+the next two express the dyadic scale in those parameters; the last
+defines the integer demand bound supplied to the price problem.
+At a queried price $p$, set $x$ to $\Delta p$, round $\Pi x$ to a nearest
+$\Delta$-grid point $z$ of $C$, and query $f$ at $z$ to precision $s$.
+If $w$ is the answer, label coordinate $i$ by the sign of $w_i-x_i$,
+with any fixed rule at zero.  The unrounded $x_i$ is used in this sign
+test.
+
+\begin{lemma}[Finite-precision price reduction]
+\label{lem:fp-label-reduction}
+The labels just defined admit one consistent integer-demand hypothesis
+supported on both signs of every coordinate.  If the price search returns
+a price with nonpositive surplus for this hypothesis, clipping and
+rounding its scaled price to the same grid gives a point within
+$\varepsilon$ of $v$.
+\end{lemma}
+\begin{proof}
+Input rounding and the oracle error give
+\[
+ \|w-f(\Pi x)\|_\infty
+       \le \Delta+(1-\gamma)\Delta/2\le 3\Delta/2.
+\]
+The first inequality uses the triangle inequality, the oracle's error
+bound, and contractivity applied to the rounded input; the second uses
+that the Lipschitz constant is at most one.
+
+For each signed slot $(i,\sigma)$, define its hidden demand and surplus by
+\[
+ a_{i,\sigma}=\left\lfloor
+       \frac{\sigma v_i-\varepsilon/2}{\Delta}\right\rfloor,
+ \qquad
+ d_{i,\sigma}=a_{i,\sigma}-\sigma p_i.
+\]
+These equalities define the single fixed hypothesis used throughout the
+run and its surplus at the current price.  The demands are integers in
+the declared range $[-R,R]$, since both the fixed-point coordinates and
+the target error have absolute value at most one.  The elementary floor
+bounds imply
+\begin{equation}
+ \sigma(v_i-x_i)-\Delta
+       <\Delta d_{i,\sigma}+\varepsilon/2
+       \le\sigma(v_i-x_i).
+ \label{eq:fp-floor}
+\end{equation}
+The strict inequality uses that a floor exceeds its argument minus one;
+the weak inequality uses that it does not exceed its argument.
+
+Take any slot maximizing the surplus, with nonnegative maximum, and
+write $u$ for its signed error $\sigma(v_i-x_i)$.  The right inequality
+in the preceding display shows that $u$ is at least
+$\varepsilon/2$.  Applying both sides of that display to all other
+signed slots shows that the largest coordinate error is at most
+$u+\Delta$.  Clipping cannot increase distance to $v$.  Consequently
+\[
+ \sigma\bigl(f_i(\Pi x)-x_i\bigr)
+   \ge u-(1-\gamma)(u+\Delta)
+   \ge \gamma\varepsilon/2-\Delta
+   =7\Delta.
+\]
+The first inequality uses the fixed-point identity and contractivity;
+the second uses the lower bound on $u$ and bounds the subtracted
+rounding term by $\Delta$; the equality substitutes
+$\Delta=\gamma\varepsilon/16$.  The evaluation error is less than this
+margin.  Thus every maximizing slot has its required positive label,
+including all maximizing ties.  This proves consistency.
+
+At successful prices, both signed surpluses at every coordinate are
+nonpositive.  The floor bounds then give
+\[
+ \|\Delta p-v\|_\infty\le\varepsilon/2+\Delta.
+\]
+This inequality applies the strict lower floor bound separately to the
+two signs of each coordinate.  Clipping is nonexpansive relative to $v$,
+and nearest-grid rounding adds at most half a grid step, so
+\[
+ \|\widehat x-v\|_\infty
+   \le\varepsilon/2+3\Delta/2
+   \le19\varepsilon/32<\varepsilon.
+\]
+The first inequality adds the rounding error to the preceding bound;
+the second uses that $\Delta$ is at most $\varepsilon/16$; the final
+strict inequality compares the two rational constants.  This is the
+required location guarantee.
+\end{proof}
+
+\begin{algorithm}[t]
+\caption{Fixed-point approximation from signed prices}
+\label{alg:fp-reduction}
+\begin{enumerate}
+\item Form the public parameters in \eqref{eq:fp-length} and
+\eqref{eq:fp-scale}, and choose the schedule attaining the smaller bound in Table~\ref{tab:tradeoff}, using the padding of Section~\ref{sec:transport} for the shared-root schedule.
+\item Run the signed-price recursion of Algorithm~\ref{alg:price-recursion}
+with this schedule and demand bound $R$.  Answer each of its label queries
+by clipping, rounding, evaluating $f$, and taking the signs described
+above.
+\item Clip the returned scaled price to $C$, round it to the nearest
+$\Delta$-grid point, and return the resulting dyadic vector.
+\end{enumerate}
+\end{algorithm}
+
+\subsection{An adaptive suffix schedule}
+\label{sec:fp-suffix}
+
+The grouped search chooses a suffix of a fixed list of phase types. Index the types by $j$ in order of execution. A level in phase $j$ contributes expansion $A_j>1$ and makes $r_j$ probes. Write $p_j=\log r_j/\log A_j$. Suppose the work through an endpoint is bounded, up to fixed logarithmic factors, by the product of all branch counts through that endpoint times $X^{h_j}L^{a_j}$. Assume $h_j,a_j$ are nonincreasing rational numbers and $p_j$ is increasing. We choose the phase depths to balance these endpoint costs.
+
+Set $X=4n$, write $x=\log X$ and $y=\log L$, and define
+\begin{equation}
+ H_j=h_jx+a_jy,\qquad
+ T_j=H_{j-1}-H_j\quad(j>1),\qquad
+ U_a=\sum_{j>a}T_j/p_j.
+ \label{eq:fp-schedule-notation}
+\end{equation}
+These definitions record the logarithm of each endpoint overhead, its
+drop from the preceding phase, and the amplification needed to equalize
+the tail after a prospective first phase $a$.
+
+\begin{lemma}[Balancing a decreasing sequence of overheads]
+\label{lem:fp-suffix}
+Choose the first index $a$ whose $U_a$ does not exceed $x$.  Give every
+later phase the real depth $T_j/\log r_j$ and give the first phase
+depth $(x-U_a)/\log A_a$.  All depths are nonnegative, their total
+amplification is $X$, and every executed endpoint has logarithmic cost
+\[
+ C_a=H_a+p_a(x-U_a)\le C_1=Dx+Ey,
+\]
+where
+\begin{equation}
+ D=h_1+p_1\left(1-\sum_{j>1}\frac{h_{j-1}-h_j}{p_j}\right),
+ \qquad
+ E=a_1-p_1\sum_{j>1}\frac{a_{j-1}-a_j}{p_j}.
+ \label{eq:fp-exponents}
+\end{equation}
+The first equality is the common endpoint cost; the inequality and last
+equality are proved below.  The second display defines its expanded
+dimension and accuracy coefficients.  The schedule has an integer
+implementation with at most a fixed multiplicative increase in work.
+\end{lemma}
+\begin{proof}
+The tail consumes logarithmic amplification $U_a$ by the definition of
+$p_j$; the head consumes its nonnegative remainder.  Its total is
+therefore $x$.  Telescoping the overhead drops shows that every endpoint
+has the stated value $C_a$.  Consecutive candidate values satisfy
+\[
+ C_{i+1}-C_i=(p_{i+1}-p_i)(x-U_i).
+\]
+This identity expands their definitions and uses
+$U_i=T_{i+1}/p_{i+1}+U_{i+1}$.  Before the first feasible suffix the
+right side is nonpositive, while afterward it is nonnegative.  Thus
+the chosen suffix minimizes all candidate values, giving the claimed
+inequality.  Expanding the first candidate and collecting the
+coefficients of $x$ and $y$ gives \eqref{eq:fp-exponents}.
+
+For implementation, fix a common denominator $D_0$ for all rational
+overhead coefficients.  For each tail phase choose the smallest
+nonnegative integer $\widehat d_j$ satisfying
+\[
+ r_j^{D_0\widehat d_j}
+   \ge X^{D_0(h_{j-1}-h_j)}L^{D_0(a_{j-1}-a_j)}.
+\]
+This comparison defines the ceiling of the ideal tail depth using only
+integer powers.  Choose the first suffix whose product of the rational
+numbers $(A_j^2)^{\widehat d_j}$ is at most $X^2$.  Give its head the
+smallest nonnegative integer depth making the full product at least
+$X^2$.  Those two comparisons define, respectively, a feasible rounded
+tail and the missing head amplification.  A zero-depth head is omitted.
+
+Each rounded tail depth exceeds its ideal value by less than one, so
+the excess logarithmic amplification is at most the fixed sum of the
+phase values $\log A_j$.  The identity for consecutive candidate values then
+shows that a suffix rejected only because of rounding loses at most a
+fixed additive amount in logarithmic cost.  Rounding the head adds
+another fixed amount; summing the one-level branch costs over the fixed list
+does the same for every endpoint.  Exponentiating gives a fixed
+multiplicative overhead.  The total amplification lies between $X$ and
+$X$ times the largest fixed $A_j$, so the executed depth is logarithmic
+in $n$.  The tentative depths have logarithmic length in $X$ and $L$,
+and doubling followed by binary search performs their exact rational
+power comparisons in polylogarithmic work.
+\end{proof}
+
+\subsection{Nonexpansive maps}
+
+For completeness, a general nonexpansive map has the corresponding
+residual guarantee.  Write $\varepsilon=2^{-k}$ for the requested
+residual and define the perturbed map by
+\[
+ g=(1-\varepsilon/2)f.
+\]
+This definition makes $g$ a contraction of the cube with gap
+$\varepsilon/2$.  Apply Theorem~\ref{thm:fp-main} with target
+location error $\varepsilon/4$.  At its fixed point $v_g$,
+the difference between $v_g$ and $f(v_g)$ has norm at most
+$\varepsilon/2$, since the range lies in the unit cube.  The residual
+of a nonexpansive map changes by at most twice the distance between
+inputs.  Consequently the returned point satisfies
+\[
+ \|\widehat x-f(\widehat x)\|_\infty
+       \le\varepsilon/2+2(\varepsilon/4)=\varepsilon.
+\]
+The inequality adds the residual at $v_g$ to its possible change on
+moving to $\widehat x$; the equality adds the two half-error budgets.
+One evaluation of $g$ to precision $s$ is simulated by an evaluation of
+$f$ to precision $s+1$, followed by exact scaling and nearest-dyadic
+rounding.  The two error contributions are at most half the permitted
+error each.  Thus the bound holds with precision length
+$2k+5+\lceil\log_2(n+2)\rceil$ and at most $2k+8$ fractional bits in
+each original-oracle request.  This is a residual statement; it does
+not locate a specified fixed point of a nonexpansive map.
+
+
+\input{transport}
+\input{suffix}
+
+\section{Consequences for games and tropical optimization}
+\label{sec:game-consequences}
+
+The importance of polynomial-time fixed-point computation extends beyond
+continuous optimization.  Discounted games give contraction maps whose
+contraction gap can be exponentially small in the binary input length.
+An algorithm polynomial in the logarithm of the inverse gap therefore
+supports exact algorithms for several discrete games.  Soleymani and
+Farina~\cite[Section~1 and Figure~1]{SoleymaniFarina2026} describe the
+reduction hierarchy from max-norm fixed points to these problems.
+Their algorithm gives quasipolynomial time; the polynomial fixed-point
+theorem of OpenAI~\cite[Theorem~8]{openai2026} makes the same hierarchy
+polynomial.  The present paper supplies explicit quantitative bounds for
+the common search procedure underlying the latter result.
+
+\subsection{Why the precision dependence matters}
+
+Consider a finite discounted stochastic game with state set $[n]$.
+At state $i$, the maximizing and minimizing players choose actions from
+finite nonempty sets $A_i$ and $B_i$, respectively.  Let
+$r_i(a,b)\in[0,1]$ be the reward, let $P_i(a,b,j)$ be the probability
+of moving to state $j$, and let $\beta\in[0,1)$ be the discount factor.
+Thus $P_i(a,b,j)\ge0$ and $\sum_jP_i(a,b,j)=1$.
+For a real matrix $M$, write $\operatorname{val}(M)$ for the value of
+the zero-sum matrix game with payoff matrix $M$.
+The normalized discounted value is the fixed point of the Shapley
+operator~\cite{Shapley1953}
+\[
+ T_i(x)=\operatorname{val}\!\left(
+  \left[(1-\beta)r_i(a,b)+\beta\sum_{j=1}^nP_i(a,b,j)x_j
+  \right]_{a\in A_i,\ b\in B_i}\right).
+\]
+Each entry belongs to $[0,1]$ when $x\in[0,1]^n$, since it is a
+convex combination of a reward and an expected continuation value.
+Consequently $T$ preserves the cube.  If two continuation vectors
+differ by at most $d$ in max norm, each payoff-matrix entry changes
+by at most $\beta d$.  Taking a mixed-strategy expectation and then
+a minimum and a maximum preserves these bounds.  It follows that
+$\|T(x)-T(y)\|_\infty\le\beta\|x-y\|_\infty$.
+Thus the contraction gap is $1-\beta$, including when both players
+have simultaneous choices.  For a turn-based game, one of $A_i,B_i$
+is a singleton at every state and the matrix-game value reduces to
+a minimum or a maximum.
+
+For binary rational data, the logarithm of $(1-\beta)^{-1}$ is
+bounded by the input length.  A matrix-game value at a rational
+query can be evaluated to the requested accuracy by rational linear
+programming.  The bit lengths of the query and the requested answer
+must be charged in addition to the number of calls.  This gives
+polynomial-time approximation of simultaneous-move discounted values;
+the same conclusion does not assert exact algebraic values or cover
+undiscounted simultaneous-move games.
+
+\subsection{Exact consequences and their scope}
+
+Andersson and Miltersen~\cite[Theorem~1]{AnderssonMiltersen2009}
+prove polynomial-time Turing equivalence among simple stochastic,
+stochastic parity, stochastic terminal-payoff, stochastic mean-payoff,
+and stochastic discounted-payoff games.  Their equivalences include
+both computing values and finding optimal strategies.  The arenas are
+finite, turn-based, and of perfect information; numerical input is
+given in binary.  Together with the fixed-point reduction for simple
+stochastic games, this gives the exact consequences in
+Table~\ref{tab:game-consequences}.
+
+\begin{table}[t]
+\centering
+\small
+\renewcommand{\arraystretch}{1.16}
+\begin{tabular}{p{.29\linewidth}p{.37\linewidth}p{.25\linewidth}}
+\hline
+Problem & Output and input model & Consequence\\
+\hline
+Simple stochastic reachability games & Exact values and optimal
+positional strategies & Polynomial bit time
+\cite{Condon1992,AnderssonMiltersen2009}\\
+Turn-based stochastic discounted, terminal-payoff, mean-payoff,
+and parity games & Exact values and optimal positional strategies;
+binary rational data & Polynomial bit time
+\cite{AnderssonMiltersen2009}\\
+Deterministic discounted and mean-payoff games & Exact values and
+optimal positional strategies; explicit arena and real rewards &
+Strongly polynomial via the LP and game framework
+\cite[Theorem~11]{openai2026}\\
+Deterministic parity games & Winning regions and positional
+winning strategies & Polynomial time
+\cite{Jurdzinski1998,AnderssonMiltersen2009}\\
+Modal $\mu$-calculus model checking & Truth of a formula in an
+explicit finite transition system & Polynomial time in the model
+and formula sizes \cite{EmersonJutlaSistla2001}\\
+One-dimensional energy games & Whether some finite initial credit
+suffices; binary integer weights & Polynomial bit time
+\cite{BrimEtAl2011}\\
+Tropical linear feasibility & A solution finite wherever any solution
+can be finite; explicit max-plus inequalities & Polynomial bit time; strongly
+polynomial over real scalars \cite{AkianGaubertGuterman2012,openai2026}\\
+Tropical hyperplane regression & Exact optimal value for the Hilbert-metric
+regression problem; binary integer data & Polynomial bit time
+\cite[Corollary~25]{AkianEtAl2023}\\
+Max-atom satisfiability & Satisfiability of
+$x\le\max\{y,z\}+c$; binary integer constants & Polynomial bit
+time \cite{AtseriasManeva2010}\\
+Discounted Shapley games with simultaneous actions & Value vector
+to error $2^{-k}$; binary rational input of length $L$ & Polynomial
+in $L$ and $k$ \cite{Shapley1953,EtessamiYannakakis2010}\\
+\hline
+\end{tabular}
+\caption{Computational implications of the fixed-point and LP framework.
+The table records the guarantees justified by the respective reductions.
+It does not assign the fixed-point dimension exponent to the size of every
+reduced game.}
+\label{tab:game-consequences}
+\end{table}
+
+The remaining reductions have different meanings and are useful to
+distinguish.  Parity games reduce to deterministic mean-payoff games,
+and finite-state modal $\mu$-calculus model checking reduces to parity
+games~\cite{Jurdzinski1998,EmersonJutlaSistla2001}.
+The energy-game equivalence concerns existence of a sufficient initial
+credit~\cite{BrimEtAl2011}.
+Akian, Gaubert, and Guterman~\cite{AkianGaubertGuterman2012}
+relate tropical linear inequalities to mean-payoff games.  For a
+homogeneous system, the nontrivial decision asks whether some coordinate
+can be finite: the all-minus-infinity vector is always a solution.
+The stronger output in the table also handles prescribed finite
+coordinates and constant terms by homogenization
+\cite[Corollary~12]{openai2026}.  In addition,
+Akian, Gaubert, Qi, and Saadi~\cite[Corollary~25]{AkianEtAl2023}
+establish the corresponding equivalence for the precise tropical
+hyperplane regression problem in the table.
+Atserias and Maneva~\cite[Section~3]{AtseriasManeva2010}
+give the max-atom equivalence.
+
+The strong-polynomial statement for deterministic games uses more than
+approximate contraction evaluation: OpenAI's game algorithm combines
+fixed-point computations with exact one-player evaluation by LP and
+a bound on the possible scales of a policy error
+\cite[Section~9]{openai2026}.
+For stochastic games, the transition-probability encoding length
+remains part of the polynomial bound.  In all these compositions,
+an explicit degree in the original input size also requires accounting
+for the number and sizes of the reduced instances, their precision
+parameters, and the evaluation cost of their operators.
+
+Finally, the priority objective in OpenAI's Theorem~11 takes the
+limit inferior of weighted average rewards over outcomes having the
+least priority visited infinitely often~\cite[Section~9]{openai2026}.
+It specializes to parity. This differs from requiring both an ordinary
+mean-payoff objective and a parity condition, which is not an additional
+consequence asserted here.
+
+\section{Further quantitative improvements}
+
+For LP, the cost of maintaining a price history depends on the number
+of comparison faces visited at each update and on the distance over
+which the proof transfers weight. Improving either estimate changes the
+balance between geometry and recursion. For fixed points, the grouped schedule
+depends on both dimension and precision. It remains open whether
+a single schedule can attain the dimension exponent $29.67$ and the
+linear-precision degree $40.967$. Finally, the shared finite-market
+interface makes alternative implementations comparable without changing
+either problem reduction. These questions concern quantitative
+improvements to the polynomial framework established by
+OpenAI~\cite{openai2026}.
+
+\section*{Disclosure of AI assistance}
+
+ChatGPT (OpenAI), including GPT-6.2 Astra, assisted with organizing and editing the supplied research
+notes, checking source attributions, reconstructing proof arguments, and
+implementing and reviewing the rational arithmetic checks reported here.
+These checks are not formal proof verification. The authors are responsible
+for the mathematical claims and the final manuscript.
+
+\bibliographystyle{plain}
+\bibliography{explicit_lp_fixedpoints}
+
+\appendix
+\input{sequential}
+\input{hierarchy}
+\input{envelopes}
+\input{projections}
+\end{document}
