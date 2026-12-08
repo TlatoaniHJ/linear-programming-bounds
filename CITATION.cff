@@ -9,6 +9,11 @@ authors:
     given-names: Danny
     affiliation: "University of Maryland, College Park"
 date-released: 2026-12-08
+url: "https://hexagonmath.org/abs/2612.00833"
+identifiers:
+  - type: other
+    value: "hexagon:2612.00833"
+    description: "Hexagon preprint identifier"
 repository-code: "https://github.com/TlatoaniHJ/linear-programming-bounds"
 license: [CC-BY-4.0, MIT]
 type: article
