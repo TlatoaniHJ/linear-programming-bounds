@@ -1,0 +1,449 @@
+% Appendix: why the linear-programming bound is stated in the arithmetic model.
+
+\section{On the model of computation for linear programming}\label{app:model}
+
+Our linear-programming bound, like the strongly polynomial algorithm of
+OpenAI~\cite{openai2026} on which it builds, counts operations in the
+\emph{arithmetic model} of Section~\ref{hs:models}. Scalars are
+manipulated by exact addition, subtraction, multiplication, division by
+a nonzero scalar, comparison and copying, each at unit cost; the only
+constants are those built from $0$ and $1$; discrete control is charged
+at bit cost; and large collections are accessed sequentially. For
+rational input the intermediate numbers have binary length polynomial
+in the input length. This is the standard setting for strongly
+polynomial algorithms~\cite{Tardos1986,Megiddo1983,GLS1988}: the number
+of elementary arithmetic operations must be bounded by a polynomial in
+the dimension, and on rational input the numbers that occur must have
+size polynomial in the input size~\cite{GLS1988}.
+
+The arithmetic model charges unit cost also for operations on long
+numbers that an algorithm builds itself. In particular it permits
+\emph{integer packing}: many short records can be stored in one scalar,
+appending a bit by doubling and adding, and read back by comparisons
+with powers of two, without any floor operation, so that one unit-cost
+operation acts on many records at once. Lemma~\ref{hs:packed} uses this.
+Unit-cost arithmetic on long integers is known to be
+powerful~\cite{HartmanisSimon1974,Schonhage1979,BertoniMauriSabadini1985}.
+When the goal is an explicit exponent, it is natural to ask whether the
+exponent should instead be measured in a model that charges such work
+by its bit length, so that the degree is an exponent of the running
+time.
+
+This appendix explains why we nevertheless state the linear-programming
+result in the arithmetic model. Every alternative we know of fails at
+least one of three requirements stated below, and the obstruction comes
+from the algorithm of~\cite{openai2026} itself. The fixed-point result
+is unaffected: Theorem~\ref{thm:fp-main} is stated in a finite-word
+model that charges every number by its length.
+
+\subsection{Requirements}
+
+In this appendix $\gamma$ denotes a candidate exponent and $k$ a
+constant, and
+\[
+  F_{\gamma,k}(m,n)=(m+1)^\gamma\log^k(m+2)+(m+n+2)^9 .
+\]
+An instance is \emph{$X$-bit rational} if every entry is $p/p'$ with
+$p,p'\in\Z$, $p'\ge1$ and $|p|,p'\le 2^X$. A model for explicit exponents
+should satisfy the following.
+\begin{enumerate}[label=(R\arabic*)]
+\item\label{app:R1} \textbf{The algorithm of~\cite{openai2026} has a
+  finite exponent.} It is the basis of this line of work, including
+  ours; a model in which it is not strongly polynomial of any degree
+  cannot be the model in which improvements to it are measured.
+\item\label{app:R2} \textbf{Packing is not free.} Work on long
+  constructed numbers must be charged so that it shows in the
+  exponent. In particular an arithmetic-model exponent must not
+  transfer to the model automatically.
+\item\label{app:R3} \textbf{Naturalness.} A reader should be able to
+  accept the model without an ad hoc constant, a restriction to a
+  regime of inputs, or a special-purpose type system; ideally it is a
+  standard model.
+\end{enumerate}
+
+\subsection{Two facts}
+
+The analysis of every candidate model rests on two facts. The first
+concerns the large-proxy branch of the signature search: its numbers are
+short relative to the precision, but it cannot be run in a word RAM at a
+cost polynomial in the dimension. The second is a transfer principle for
+models that allow polynomial dependence on the input precision.
+
+\paragraph{The large-proxy branch.}
+The signature search compares logarithms of leading coefficients
+$\zeta_u$ of minors using short data (Section~\ref{ls:minors-sub}). Our
+proxies and sign tests follow~\cite[Section~5.5]{openai2026}, which has
+the same two branches: rounded logarithms below a cutoff, and exact
+comparisons of products of powers of minors and of two above it. The
+following discussion therefore applies to the preprint's algorithm as
+well. The proxy of $\zeta_u$ is a short multiple of $1/H_*$ found by a squaring
+ladder $2,2^2,2^4,\ldots$ that stops once it passes $|\zeta_u|$ or
+$|\zeta_u|^{-1}$, unless $|\log_2|\zeta_u||\ge T_{\rm cut}$; then the
+proxy is \emph{large}, and the sign tests compare monomials
+\[
+  2^{c_0}\prod_u |\zeta_u|^{e_u}
+\]
+whose integer exponents are bounded by a fixed power of $T_{\rm cut}$
+(Section~\ref{ls:decoder-sub}). Here $N=O(m+1)$ is the slack dimension
+of Section~\ref{ls:section}, $D_*=\softO(N^2)$, and
+$\log T_{\rm cut}=\softO(D_*^2)=\softO(N^4)$ by Table~\ref{ls:scales},
+so $T_{\rm cut}$ is exponential in the dimension.
+
+\begin{lemma}\label{app:large-branch}
+There is a fixed polynomial $p$ such that, on $X$-bit rational input,
+every leading coefficient satisfies
+$|\log_2|\zeta_u||\le p(m+n+2)(X+1)$. Consequently the large-proxy
+branch is entered only if $X+1\ge T_{\rm cut}/p(m+n+2)$. Every number it
+forms then has length polynomial in $m+n$ and $X$, and if $n\le m+1$
+this length is at most $(X+1)^{O(1)}$.
+\end{lemma}
+
+\begin{proof}
+By the proof of Lemma~\ref{ls:original}, after clearing denominators
+the entries of the row bases $B,B'$ are ratios of integers of length at most $p_0(m+n+2)(X+1)$ for
+a fixed polynomial $p_0$. By Lemma~\ref{ls:leading}, $\zeta_u$ is an
+integer polynomial of degree at most $N$ in these entries, with
+coefficients of polynomial length; hence $\zeta_u$ is a ratio of two
+integers of length at most $p(m+n+2)(X+1)$. As $\zeta_u\ne0$, both
+$|\zeta_u|$ and $|\zeta_u|^{-1}$ are below $2^{p(m+n+2)(X+1)}$, which
+gives the first bound. If a large proxy occurs, then
+$T_{\rm cut}\le p(m+n+2)(X+1)$. The numbers of the branch have length
+at most a fixed power of $T_{\rm cut}$ times $p(m+n+2)(X+1)$, which is
+polynomial in $m+n$ and $X$. If $n\le m+1$, then
+$\log T_{\rm cut}$ grows faster than $\log p(m+n+2)$, so
+$T_{\rm cut}\ge p(m+n+2)^2$ for large $m$. Then $p(m+n+2)\le X+1$
+and $T_{\rm cut}\le(X+1)^2$, so every fixed power of $T_{\rm cut}$ and
+of $m+n+2$ is at most a fixed power of $X+1$.
+\end{proof}
+
+Thus the cost of the branch is polynomial in the precision $X$. It is
+not polynomial in the dimension alone, as the next lemma and its
+corollary show. The models below differ in which of these two measures
+they charge.
+
+\paragraph{A lower bound in the word RAM.}
+The decoder of Lemma~\ref{ls:decoder} starts each phase by computing
+dyadic numbers within $2^{-1000D_*^2}$ of the coordinates of the learned
+vector of logarithms divided by its largest entry. The rounding step
+of~\cite[Section~5]{openai2026} likewise computes, by binary search, a
+rational vector within a precision fixed by the dimensions of a
+normalized vector of logarithms. Such a computation must form long
+numbers.
+
+\begin{lemma}\label{app:resolution}
+Fix the dimensions and all input entries except two positive entries
+$x,y$, the fixed entries being rational. Let $0<\eta<1/32$, and let a
+computation whose number of operations is bounded by a function of the
+dimensions output a dyadic number within $\eta$ of $\log x/\log y$
+whenever $x=y^r$ with $1/2<r<1$ and $y$ is large enough, except for
+finitely many slopes $r$. Then for every large $X$ it forms, on some
+$X$-bit rational input, a number of $\Omega(X/\eta)$ bits in lowest
+terms. In particular it costs $\Omega(1/\eta)$ word operations
+in the word RAM of (M2) below.
+\end{lemma}
+
+\begin{proof}[Proof sketch]
+Unroll the computation into a tree; on each path every scalar is a
+rational function of $x$ and $y$, and every test is the sign of a
+polynomial. Let $H=\lfloor1/(8\eta)\rfloor$. If some scalar has
+degree at least $H$ in $x$ on a path followed on an open set, fix $y$
+to a suitable rational and take $x=a/2^l$ with $a$ odd: the reduced
+numerator or denominator then has at least $lH-O(1)$ bits, because
+two coprime binary forms take values whose greatest common divisor
+divides a fixed integer. Otherwise every test polynomial has degree
+less than $2H$ in $x$. On the ray $x=y^r$ its monomials become powers
+$y^{ir+j}$ with $|i|<2H$, and two such exponents coincide only at
+rationals $r$ with denominator less than $2H$, none of which lies in
+$(1-1/(2H),1)$. Hence every test, and every divisor, which is not
+identically zero, has the same eventual sign for all $r$ in this
+interval. The computation follows one path there and outputs one
+dyadic number, which cannot be within $\eta$ of $r$ on an interval of
+length $1/(2H)\ge4\eta$.
+\end{proof}
+
+\begin{corollary}\label{app:word-lower}
+Run the algorithm of Theorem~\ref{thm:lp-main} on $n=1$, $b=c=0$,
+$A=(1,x_1,\ldots,x_{m-1})^\top$ with $x_1=y$, $x_2=x=y^r$ and the
+other entries zero. For every large $X$ it makes
+$2^{\Omega(D_*^2)}=2^{\Omega(m^4\log^2(m+2))}$ word operations on
+some $X$-bit rational input, and so does any implementation of the
+first phase of its decoder. Its degree in (M2) is not finite.
+\end{corollary}
+
+\begin{proof}[Proof sketch]
+By the column scan of Lemma~\ref{ls:original}, the first row of the
+slack basis is
+\[
+ (-1,-x_1,\ldots,-x_{m-1},0),
+\]
+and the descent of the
+signature search requests the cofactor list of this single row first
+in every query. Once $\log y>2^{200D_*^2}$, the decoder rejects
+$\log x_1$ against the empty list and $\log x_2$ against
+$(\log x_1)$, since $r$ is not an integer; both are appended. The next
+query prepares the decoder for the list $(\log y,\log x)$, whose first
+phase outputs a dyadic within $2^{-1000D_*^2}$ of $r$.
+Lemma~\ref{app:resolution} with $\eta=2^{-1000D_*^2}$ gives the bound,
+whatever the order of the list entries.
+\end{proof}
+
+A repair cannot simply make this phase coarser. The phase must find a
+proper subspace of $\R^s$, for a list of length $s$, that contains
+every ternary vector $a\in\{-1,0,1\}^s$ which the approximation $p$
+of the normalized vector $u$ cannot distinguish from a relation, that
+is, every $a$ with $|a^\top p|\le\|a\|_1\eta$ when
+$\|p-u\|_\infty\le\eta$. Lemma~\ref{ls:decoder} meets this
+requirement. Suppose any procedure meets it with a precision $\eta$
+fixed by the dimensions. Build from Sylvester--Hadamard blocks a
+$k\times k$ ternary matrix $H$ with $H^\top H$ diagonal, let $S$ be
+the shift matrix, and put
+$M=\left(\begin{smallmatrix}I&H\\ SH^\top&I\end{smallmatrix}\right)$
+with $k=\lfloor(s-4)/2\rfloor$. Then $\det M=1$, but $Mz$ is a unit vector for an
+integer vector $z$ with $\|z\|_\infty\ge P=2^{(s/2)\log s-O(s)}$,
+so all rows of $M$ nearly vanish at $z/\|z\|_\infty$. Taking $u$
+close to this direction, with four spare coordinates whose signed pairs
+absorb the error of $p$, every row of $M$ lies in the required
+subspace unless $\eta\le2/P$. Hence $1/\eta\ge2^{(s/2)\log s-O(s)}$,
+and Lemma~\ref{app:resolution} again gives exponential word cost. This
+holds even if the repaired algorithm makes different decisions and
+decides no sign exactly. It does not exclude a decoder whose precision
+depends on the input, or a different algorithm.
+
+One might hope to compare the logarithms
+$\Lambda=c_0+\sum_u e_u\log_2|\zeta_u|$ approximately instead of the
+monomials. Deciding exact signs from approximations moves the
+difficulty into the precision. Lower bounds for nonzero linear forms
+in logarithms~\cite{BakerWustholz1993,Matveev2000} have the form
+$|\Lambda|\ge\exp(-C(r)\log E\prod_u h(\zeta_u))$ for $r$ terms,
+exponents bounded by $E$ and heights $h(\zeta_u)$, where $C(r)$ grows
+exponentially in $r$ in Matveev's form~\cite{Matveev2000}. The required
+precision is therefore exponential in the number of terms, and
+polynomial in $X$ with degree $r$. Approximate
+comparisons would be cheap, but they change what the algorithm decides,
+and its correctness proof would have to be redone.
+
+\paragraph{The precision split.}
+The second fact shows that any allowance polynomial in $X$ makes the
+arithmetic exponent transferable.
+
+\begin{proposition}[Transfer]\label{app:transfer}
+Let $\gamma>9$. Suppose an algorithm solves linear programs in the
+sense of Theorem~\ref{thm:lp-main} with $O(F_{\gamma,k})$
+arithmetic-model operations and, on $X$-bit rational input, forms only
+numbers of binary length polynomial in $m$, $n$ and $X$. Then there is
+an algorithm with $O(F_{\gamma,k'})$ arithmetic-model operations, for a
+constant $k'$, such that on $X$-bit rational input the same execution,
+charged by the bit lengths of its operands, costs
+$O(F_{\gamma,k'}(X+1)^{k'})$ bit operations.
+\end{proposition}
+
+\begin{proof}[Proof sketch]
+\emph{Reduction.} Select a basis of original columns of the matrix with
+rows $A$ and $c^\top$, by elimination with Schur complements, and drop
+the other columns. This preserves every attainable pair
+$(Ax,c^\top x)$, so certificates extend by zeros, and leaves a core of
+$O((m+1)^2)$ input entries with at most $m+1$ columns. After clearing
+denominators row by row, fraction-free elimination makes
+$O((m+n+2)^3)$ operations on minors of order at most $m+2$, of
+$O((m+n+2)^2(X+1))$ bits. This is $\softO((m+n+2)^5(X+1))$ bit
+operations, within the $(m+n+2)^9$ term.
+
+\emph{Recognition.} Fix an integer $\ell\ge1$ with $9+2/\ell<\gamma$
+and put $\lambda=\lceil(m+2)^{1/\ell}\rceil$. For each core entry run a
+continued-fraction expansion that accepts only a representation $p/p'$
+with $|p|,p'\le2^\lambda$. Each partial quotient is compared first with
+$2^\lambda+1$, built by doubling, and the entry is rejected if it is
+larger; otherwise the quotient is found by binary search among powers
+of two. The remainder is inverted and the expansion repeated; since
+continuants grow at least like Fibonacci numbers, $O(\lambda)$ steps
+suffice for an accepted fraction, and the entry is rejected after that
+many. An accepted fraction is checked by an exact equality. No floor
+operation is used. This costs $\mathrm{poly}(\lambda)$ operations per
+entry, on numbers of $O(X+\lambda)$ bits when the input is $X$-bit
+rational. On a real entry that is not such a fraction the test
+rejects, so a real input reaches the next step only if it is exactly a
+$\lambda$-bit rational instance.
+
+\emph{The short case.} If every core entry is accepted, solve the core
+exactly with explicit bit strings. After clearing denominators each of
+the three certificate systems is $Gu=g$, $u\ge0$ with $\nu=O(m+1)$ rows
+and columns and integer entries of $P=O(\nu\lambda)$ bits. If it is
+feasible, it has a solution of $Q=O(\nu^2\lambda)$ bits (Cramer's rule
+on a basic solution); otherwise a Farkas vector of $Q$ bits exists. Hence the
+system is feasible if and only if a box-bounded relaxation with
+tolerance $2^{-O(Q)}$ is nonempty, and in the feasible case the
+relaxation contains a ball of some radius $\varrho=2^{-O(Q)}$. A
+central-cut ellipsoid method decides this in $O(\nu^2Q)$ iterations.
+The usual analysis needs precision proportional to the number of
+iterations, which would cost extra powers of $\nu$. To keep every
+number at $O(Q)$ bits, round the center and shape to a grid of mesh
+$\delta=2^{-O(Q)}$ after each step, add $2\nu\delta$ times the identity
+to the rounded shape and inflate it by a factor $1+O(1/\nu^2)$; the
+added multiple of the identity exceeds the rounding error in operator
+norm, so the shape stays positive definite even when the set is empty.
+Whenever the largest diagonal entry of the shape exceeds a fixed
+multiple of the squared box radius, cut along that coordinate instead
+of a violated constraint. These slab cuts keep the trace, and hence all
+entries, at $2^{O(Q)}$, and still shrink the volume by
+$e^{-\Omega(1/\nu)}$. While the ellipsoid contains the ball of radius
+$\varrho$, its shape is at least $\varrho^2$ times the identity, so
+rounding never loses a feasible point; guards on the trace and the
+center, and the iteration bound, reject the empty case. With
+quasi-linear integer multiplication~\cite{harvey2021} on the tapes, one
+iteration costs $\softO(\nu^2Q)$ bit operations, so one feasibility test
+costs $\softO(\nu^4Q^2)$. Testing the three systems, and then deleting
+columns one at a time while feasibility persists to reach a basic
+solution, takes $O(\nu)$ tests, for a total of
+$\softO(\nu^5Q^2)=\softO((m+1)^{9}\lambda^2)=\softO((m+2)^{9+2/\ell})$,
+which is $O(F_{\gamma,k})$. The final exact solve on the remaining independent
+columns has the same cost.
+
+\emph{The long case.} If some entry is rejected, run the given
+algorithm on the core; its operation count is unchanged. On $X$-bit
+rational input rejection gives $X>\lambda\ge(m+2)^{1/\ell}$, so
+$m+2\le(X+1)^\ell$. The core has $O((m+1)^2)$ entries, so every number
+the algorithm forms has length polynomial in $m$ and $X$, hence at most
+$(X+1)^{O(\ell)}$, and every operation, copy and tape step costs
+$(X+1)^{O(\ell)}$ bit operations. The arithmetic count and the bit count
+refer to one execution: recognition reads only scalars, never their
+encodings, so the branch taken is determined by the scalar operations.
+\end{proof}
+
+The exact solver runs only on inputs that recognition has verified to
+be $\lambda$-bit rational, where it is exact and polynomial in the
+dimension. Every other real input takes the strongly polynomial
+branch.
+
+\subsection{Candidate models}
+
+\paragraph{(M0) The arithmetic model.}
+This is the model of~\cite{openai2026} and of
+Theorem~\ref{thm:lp-main}; together with the polynomial-size condition
+it is the standard definition of a strongly polynomial algorithm. It
+satisfies \ref{app:R1} and \ref{app:R3} and fails \ref{app:R2}.
+
+\paragraph{(M1) Bit cost with a polynomial precision allowance.}
+In addition to (M0), require that the same algorithm on $X$-bit
+rational input runs in $O(F_{\gamma,k}(X+1)^k)$ bit or logarithmic-word
+operations. After the column reduction in the proof of
+Proposition~\ref{app:transfer}, which gives $n\le m+1$,
+Lemma~\ref{app:large-branch} shows that the large-proxy branch costs a
+polynomial in $X$, so \ref{app:R1} holds, and the model is
+natural. But by Proposition~\ref{app:transfer} every arithmetic
+exponent above $9$ with polynomial heights transfers to it, packed
+exponents included, so \ref{app:R2} fails. Above the threshold $9$,
+(M1) gives the same exponents as (M0) with the polynomial-size
+condition.
+
+\paragraph{(M2) Word RAM with input-sized words.}
+Let words have at least $X+\lceil\log_2(mn+2)\rceil$ bits, so that every
+input number fits in one word, charge every word operation one unit,
+charge an operation on a scalar of $B$ bits by the word operations of a
+multi-word implementation, and require $O(F_{\gamma,k})$ word operations
+with no factor depending on $X$. This is a standard model. Long
+constructed numbers are charged by their length in words, and
+Proposition~\ref{app:transfer} no longer applies: its long case costs a
+factor $(X+1)^{O(\ell)}$, which (M2) does not allow. So \ref{app:R2} and
+\ref{app:R3} hold. By Corollary~\ref{app:word-lower}, however, our
+algorithm has no finite degree in this model, and by
+Lemma~\ref{app:resolution} the same holds for every implementation of
+a decoder that approximates normalized logarithms to a precision fixed
+by the dimensions, as the rounding step of~\cite{openai2026} does;
+\ref{app:R1} fails. A factor
+$\log^k(X+2)$, which is harmless for \ref{app:R2}, does not change
+this.
+
+\paragraph{(M3) (M2) with an additive allowance $k(X+1)^c$ for a fixed $c$.}
+For a large enough fixed $c$ the large-proxy branch fits by
+Lemma~\ref{app:large-branch}, and because $c$ is fixed the precision
+split of Proposition~\ref{app:transfer} gains much less. But the choice
+of $c$ has no justification other than the size of one branch of one
+algorithm; a different algorithm, or a different cutoff, would call for
+a different $c$. \ref{app:R3} fails.
+
+\paragraph{(M4) Bit cost only at polynomial precision.}
+Require the bound of (M2) only on instances with $X\le(m+2)^a$, for
+every constant $a$, with constants depending on $a$. For $X$ polynomial
+in $m$ the large-proxy branch does not occur once $m$ is large, so
+\ref{app:R1} is plausible, and the precision split no longer transfers
+exponents. But
+there is no reason to care about bit cost only for inputs of polynomial
+precision, and packing guarded by a test $|x|\ge2^{2^{m}}$, which a
+stopped squaring ladder implements, escapes the requirement altogether.
+\ref{app:R3} fails, and \ref{app:R2} holds only partly.
+
+\paragraph{(M5) Input-derived numbers free, constructed numbers charged.}
+One could charge unit cost for numbers derived from the input and bit
+length for numbers the algorithm constructs. Making this precise is the
+difficulty. If derivation is tracked through data only, a constructed
+packed integer becomes input-derived by adding $x-x$ for an input entry
+$x$; if it is tracked through control as well, a single comparison with
+the input taints the whole computation. If instead one bounds the
+height of every intermediate value in terms of the heights of the
+inputs, the squaring ladder already violates any bound that does not
+depend on the input magnitudes, and the algorithm is not strongly
+polynomial in such a model. Either \ref{app:R2} or \ref{app:R1} fails,
+and the formalization is not natural.
+
+\paragraph{(M6) Formal-size accounting.}
+One can charge every scalar by the size of its formal description: the
+size of the arithmetic circuit producing it from the input, the
+coefficient norm and the degree of the rational function it computes,
+together with a separate register type for positive products
+$\prod_i a_i^{e_i}$ that may only be multiplied, divided, copied and
+compared, charged by the bit lengths of their exponents. A packed
+integer then pays its length, so \ref{app:R2} holds, and the
+large-proxy monomials are products with polynomially long exponents, so
+\ref{app:R1} holds. But the model is long to state, the product type
+exists only to accommodate comparisons of the kind used
+in~\cite{openai2026}, every claim would need formal-size bounds for
+every scalar, and the resulting exponent is no longer the exponent of
+any running time. \ref{app:R3} fails.
+
+\subsection{Summary and choice of model}
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Model & \ref{app:R1} & \ref{app:R2} & \ref{app:R3}\\
+\midrule
+(M0) arithmetic model & yes & no & yes\\
+(M1) bit cost, factor $(X+1)^k$ & yes & no (Prop.~\ref{app:transfer}) & yes\\
+(M2) word RAM, input-sized words & no (Cor.~\ref{app:word-lower}) & yes & yes\\
+(M3) (M2) $+\,k(X+1)^c$, fixed $c$ & yes, for large $c$ & largely & no\\
+(M4) (M2) at polynomial precision only & plausibly & partly & no\\
+(M5) input-derived vs.\ constructed & no, or \ref{app:R2} fails & -- & no\\
+(M6) formal-size accounting & yes & yes & no\\
+\bottomrule
+\end{tabular}
+\caption{Candidate models for explicit linear-programming exponents
+against requirements \ref{app:R1}--\ref{app:R3}.}
+\label{app:model-table}
+\end{table}
+
+Table~\ref{app:model-table} summarizes the comparison. The difficulty
+comes from the algorithm of~\cite{openai2026}: its decoder needs the
+direction of a vector of logarithms to a precision exponentially small
+in the dimension, and on short inputs with long logarithms this forces
+numbers whose length is not bounded by a polynomial in the dimension
+(Corollary~\ref{app:word-lower}). A model that charges bit length
+uniformly in the input precision does not accommodate it; a model that
+accepts it by allowing polynomial dependence on the precision admits
+the precision split of Proposition~\ref{app:transfer}, under which
+packing is free again; and the intermediate models we found are
+tailored to the size of this one branch. We do not claim that no
+natural model meets all three requirements, only that none of those we
+know does, and that the obstruction is the large-proxy branch rather
+than a feature of our own algorithm; the remark after
+Corollary~\ref{app:word-lower} shows that coarsening that branch does
+not help.
+
+We therefore state Theorem~\ref{thm:lp-main} in the arithmetic model
+(M0), the standard model for strongly polynomial algorithms and the
+model of~\cite{openai2026}. Its exponent bounds arithmetic operations,
+with intermediate numbers of polynomial binary length; it is not an
+exponent of bit running time, and packing is permitted, as it is in the
+standard definition.

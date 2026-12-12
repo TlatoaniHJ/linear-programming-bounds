@@ -1,0 +1,1128 @@
+% Section: Maintaining price histories.
+% Label prefix: hs:
+\providecommand{\exshift}{\vartheta}
+\providecommand{\desc}{\mathfrak d}
+\providecommand{\Zr}{Z_R}
+
+\section{Maintaining price histories}\label{hs:section}
+
+A probe updates the weights of its activation class by factors that
+are determined by a few cuts on each axis (Lemma~\ref{ex:keys}).
+Pricing a later probe needs the current weights, and these depend on
+all earlier cuts of the class. This section shows how to keep the cuts
+and how to answer the queries that pricing needs. Two facts from
+Section~\ref{ex:sec} keep the cost small. First, the comparisons of an
+expert are guessed independently (Definition~\ref{ex:descriptor}), so
+all cuts lie on one-dimensional axes, and many descriptors share each
+axis. Second, inside a block of Definition~\ref{ex:blocks} pricing
+starts from the entry measure of Definition~\ref{ex:entry}, which
+depends only on the positions of old cuts. For linear programming we
+also discard old cuts. An old comparison may be replaced by an interval
+containing it, at a controlled cost in the analysis, and a class is not
+retained above the level where its influence on the root becomes small.
+
+Section~\ref{hs:models} fixes the two computational models and proves
+the packed-integer access lemma used in the linear-programming
+implementation. Section~\ref{hs:records-sec} defines interval records
+and proves the widening lemmas. Section~\ref{hs:retention-sec} states
+the retention rule. Section~\ref{hs:queries} describes the queries on
+the entry measure. Sections~\ref{hs:fp} and~\ref{hs:lp} give the costs
+for fixed points and for linear programming.
+
+\subsection{Computational conventions}\label{hs:models}
+
+\paragraph{The fixed-point model.}
+For fixed points we use the finite-word random-access machine of
+Section~\ref{sec:results}. Words have $O(\log(d+L_d+2))$ bits, storage
+is polynomial, and every operation is charged by the bit lengths of
+its operands. Integer multiplication and division with remainder of
+$h$-bit integers cost $\softO(h)$ bit operations~\cite{harvey2021}.
+Inside Section~\ref{hs:fp} we write $L$ for $L_d$.
+
+\paragraph{The linear-programming model.}
+We make the model of Section~\ref{sec:results} explicit. Every number,
+whether part of the input or formed by the algorithm, is a scalar.
+Addition, subtraction, multiplication, division by a nonzero scalar,
+comparison, and copying of scalars each cost one operation, whatever
+the lengths of the scalars involved. Integers formed from bits, such
+as packed lists of fields, are scalars like any other. No unit-cost
+operation returns the integer part of a scalar, a remainder, or a bit
+of a binary expansion. These are computed from the field operations
+and comparisons, and charged accordingly (Lemma~\ref{hs:arith}).
+Discrete control, such as indices, counters and record tags of
+$O(\log(N+2))$ bits, is charged at bit cost. Data reside on a constant
+number of sequential tapes, so a collection of records is read by
+scanning it. Lemma~\ref{aq:tapes} in Appendix~\ref{aq:section} shows
+that polylogarithmically many logical tapes, used as stacks, can be
+simulated with polylogarithmic overhead, and that a list of $n$
+records of bounded size can be sorted in $O(n\log(n+2))$ operations.
+Every integer formed in this section has binary length polynomial in
+$N$, so all heights remain polynomial, as Theorem~\ref{thm:lp-main}
+requires.
+
+The packed lists below gain from unit-cost arithmetic on long
+integers: one scan of a few packed integers replaces many separate
+reads. This is a property of the arithmetic model, and the bound of
+Theorem~\ref{thm:lp-main} counts charged operations in this model.
+Each charged operation on our integers costs a polynomial number of bit
+operations in the bit model. Appendix~\ref{app:model} compares this
+choice with models that charge such integers by their length.
+
+\begin{lemma}[Charged conversions]\label{hs:arith}
+Let $b$ be a positive integer given in binary.
+\begin{enumerate}[label=(\alph*)]
+\item If $x$ is a scalar with $|x|<2^b$, then $\lfloor x\rfloor$ can be
+computed in $O(b)$ operations.
+\item If $x\ge0$ and $m\ge1$ are integers with $x<2^b$, then
+$\lfloor x/m\rfloor$ and $x\bmod m$ can be computed in $O(b)$
+operations.
+\item An integer $x$ with $0\le x<2^b$ can be converted to its $b$
+binary digits, and conversely, in $O(b)$ operations.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For (a), form $2^0,\ldots,2^b$ by doubling. If $x\ge0$, start with
+$s=0$ and for $j=b,b-1,\ldots,0$ replace $s$ by $s+2^j$ whenever
+$s+2^j\le x$; then $s=\lfloor x\rfloor$. For $x<0$ apply this to $-x$
+and subtract one when $-x$ is not an integer, which one comparison
+decides. For (b), double $m$ until it exceeds $x$, at most $b+1$ times,
+and then subtract the multiples $2^jm$ in decreasing order of $j$
+whenever possible. The subtracted exponents give the quotient, and the
+final value is the remainder. For (c), the digits are those found in
+(a). Conversely, Horner's rule doubles and adds $b$ times.
+\end{proof}
+
+We use two packing schemes. The first stores short fields in a few
+long integers. The second stores long fields so that a batch of
+requests to different fields is answered by one long remainder
+computation.
+
+\begin{lemma}[Packed access]\label{hs:packed}
+Work in the linear-programming model, and let $F,Q,b$ be positive
+integers bounded by a fixed power of $N$.
+\begin{enumerate}[label=(\alph*)]
+\item A list of $F$ fields of $b$ bits each can be stored in
+$\softO(Fb)$ operations so that a batch of at most $Q$ requests,
+each naming the index of a field, is answered in
+$\softO(\sqrt{FQb}+Qb+1)$ operations.
+\item If $Q\le b$, a list of $F$ fields of $b$ bits each can be stored
+in $\softO(Fb)$ operations so that a batch of at most $Q$ requests is
+answered in
+\[
+                 \softO\bigl(\sqrt{Fb}+Qb\bigr)
+\]
+operations.
+\end{enumerate}
+In both cases the requests of a batch are supplied together, and a
+later batch may depend on the answers to earlier ones. The stored
+representation does not change between batches, the whole list can
+be recovered in $\softO(Fb)$ operations, and every integer formed has
+binary length polynomial in $N$.
+\end{lemma}
+
+We use part (a) for short index fields, where $b$ is polylogarithmic
+and the bound becomes $\softO(\sqrt{FQ}+Q)$, and part (b) for long
+fields. The cost in (b) equals that of reading $\sqrt{Fb}$ bits plus
+$b$ bits per request, as if blocks of $\sqrt{Fb}$ bits could be accessed
+directly.
+
+\begin{proof}
+For (a), put $g=\max\{1,\lceil\sqrt{F/(Qb)}\rceil\}$ and store each
+group of $g$ consecutive fields as one integer whose base-$2^b$ digits
+are the fields. Forming it costs $O(gb)$ by Lemma~\ref{hs:arith}(c).
+To answer a batch, sort the requests by group, scan the
+$\lceil F/g\rceil$ group integers once, copying each, and open the
+requested groups by Lemma~\ref{hs:arith}(c) at cost $O(gb)$ each.
+Restoring the request order is a sort. The total is
+$\softO(F/g+Qgb+Q)$, which is $\softO(\sqrt{FQb}+Qb+1)$ for our choice
+of $g$.
+
+For (b) we use the Chinese remainder theorem with pairwise coprime
+moduli, one for each field. Write $X_1,\ldots,X_F$ for the fields.
+
+\emph{Moduli.} We first find $F$ distinct primes $p_1,\ldots,p_F$ of
+$O(\log(F+2))$ bits each. For $n\ge1$ we have
+$4^n/(2n+1)\le\binom{2n}{n}\le(2n)^{\pi(2n)}$, where $\pi(u)$ counts
+the primes at most $u$. The lower bound holds because $\binom{2n}{n}$
+is the largest of the $2n+1$ terms of $(1+1)^{2n}$. For the upper
+bound, the exponent of a prime $p$ in $\binom{2n}{n}$ is
+$\sum_{j\ge1}(\lfloor 2n/p^j\rfloor-2\lfloor n/p^j\rfloor)$, a sum of
+terms in $\{0,1\}$ that vanish for $p^j>2n$. Hence $\pi(2n)$ is at
+least of order $n/\log n$, and doubling a limit $u$, starting from
+$u=2$, yields $F$ primes once $u=O(F\log(F+2))$. Up to a limit $u$,
+list the products $ij\le u$ with $i,j\ge2$ by repeated addition, sort
+the $O(u\log u)$ records, and delete them from the list $2,\ldots,u$
+by one merge. Put $m_i=p_i^b$, so that $0\le X_i<m_i$. Each $m_i$ has
+$O(b\log(F+2))$ bits.
+
+\emph{Products, remainders and inverses.} For a set $S$ of $h$ indices
+write $P_S=\prod_{i\in S}m_i$. A balanced binary product tree on $S$,
+with $P_S$ at the root, is formed by $h-1$ multiplications. Given an
+integer $Z$ with $0\le Z<P_S$, its remainders modulo all $m_i$,
+$i\in S$, are obtained by reducing modulo the products stored at the
+children of the root and continuing down the tree. By
+Lemma~\ref{hs:arith}(b) a reduction costs $O(1)$ plus the length of its
+argument. The arguments at one level of the tree have total length
+$O(hb\log(F+2))$, and there are $O(\log(h+1))$ levels, so this costs
+$\softO(hb)$. The same tree gives $c_i=(P_S/m_i)\bmod m_i$ for all
+$i\in S$ in $\softO(hb)$ operations: store $1$ at the root, and at a
+child with product $P'$ and sibling product $P''$ store the parent's
+value times $P''$, reduced modulo $P'$. By induction the value at a node
+with product $P'$ is $(P_S/P')\bmod P'$. To invert $c_i$ modulo $m_i$,
+compute $d=c_i^{p_i-2}\bmod p_i$ by repeated squaring. Since $p_i$ does
+not divide $c_i$, Fermat's theorem gives $c_id\equiv1\pmod{p_i}$. If
+$c_id\equiv1\pmod{p_i^j}$, then $d'=d(2-c_id)\bmod p_i^{\min\{2j,b\}}$
+satisfies $c_id'\equiv1\pmod{p_i^{\min\{2j,b\}}}$, because
+$1-c_id(2-c_id)=(1-c_id)^2$. After $O(\log b)$ such steps we have
+$c_i^{-1}\bmod m_i$, at cost $\softO(b)$ per index.
+
+\emph{Storage.} Put $W=\lceil\sqrt{Fb}\,\rceil+Qb$ and
+$t=\min\{F,\lceil W/b\rceil\}$. Divide the fields into packets of
+$t$ consecutive indices, the last possibly shorter. For a packet with
+index set $I$ put $d_i=((P_I/m_i)\bmod m_i)^{-1}\bmod m_i$ and form
+the integer
+\[
+                Y_I=\sum_{i\in I}X_i\,d_i\,(P_I/m_i).
+\]
+For $i\in I$ every other term is divisible by $m_i$, so
+$Y_I\equiv X_i\pmod{m_i}$. We form $Y_I$ up the product tree of $I$
+without division: a leaf holds $X_id_i$, and a node holds the sum of
+the values of its two children, each multiplied by the product of the
+other child. The integer $Y_I$ has $\softO(tb)=\softO(W)$ bits. Next
+to $Y_I$ store one integer that lists the primes of the packet in
+fixed-width binary fields. Preprocessing costs $\softO(Fb)$. The whole
+list is recovered by unpacking each prime list, rebuilding the product
+tree, and reducing $Y_I$ down the tree.
+
+\emph{A batch.} Sort the requests, remove repetitions, and let $S$ be
+the resulting set of indices, so $|S|\le Q$. Scan the packet list once,
+copying each packet record, and attach to each $i\in S$ the integer
+$Y_{I(i)}$ of its packet and that packet's prime list. There are at
+most $1+Fb/W\le1+\sqrt{Fb}$ packets. Unpacking a prime list costs
+$\softO(t)$, so this costs $\softO(Qt)=\softO(QW/b+Q)=\softO(W)$ in
+total, using $Q\le b$. Form $m_i$ for $i\in S$, and in one pass up the
+product tree of $S$ form
+\[
+            P_S=\prod_{i\in S}m_i,\qquad
+            Z=\sum_{i\in S}Y_{I(i)}\,(P_S/m_i),
+\]
+again without division, by the rule used in storage. This takes
+$O(Q)$ operations on integers of $\softO(W)$ bits. Reduce $Z$ modulo
+$P_S$ once, at cost $\softO(W)$, and descend the product tree of $S$.
+For $i\in S$, every term of $Z$ other than the $i$th is divisible by
+$m_i$, because the moduli of $S$ are distinct, and
+$Y_{I(i)}\equiv X_i\pmod{m_i}$. Thus $Z\bmod m_i=X_i(P_S/m_i)\bmod m_i$.
+Multiplying by the inverse of $(P_S/m_i)\bmod m_i$ and reducing gives
+$X_i$, because $0\le X_i<m_i$. These steps cost $\softO(Qb)$. Restoring
+repetitions and the request order costs two sorts. The total is
+$\softO(\sqrt{Fb}+W+Qb)=\softO(\sqrt{Fb}+Qb)$.
+
+All lists in this proof are processed by sorts, merges and scans, and
+the product trees use logarithmically many sequential lists, one per
+level. Every integer formed has $\softO(W+Fb)$ bits.
+\end{proof}
+
+\subsection{Interval records and widening}\label{hs:records-sec}
+
+Fix an activation class of arity $q$. For an axis $\{i,j\}$, $i>j$, of
+a descriptor $\desc$, put $w=\mathbf e_{s_i}-\mathbf e_{s_j}$. The
+\emph{history direction} of the axis is $w$ together with, when
+$j=0$, the threshold description of $\desc$; for the signed class of
+linear programming it also records the ordered slot pair and the
+orientation of the axis (Lemma~\ref{pc:lp-signed}). At a price $y$ we have
+$A_{ij}(y)=z_{ij}-\kappa$ with $\kappa=w^\top y-\mathbf 1_{\{j=0\}}h$,
+and $\kappa$ depends only on the history direction and on $y$. We call
+$\kappa$ the \emph{key} of the direction at $y$. There are
+$O(N^2D)=\softO(N^2)$ history directions, where $D=O(\log(N+2))$ bounds
+the number of depths, and every descriptor has $\binom{q+1}2$ axes.
+Below, ``direction'' always means history direction.
+
+The local factors of the history procedures have the following form,
+which is how Lemma~\ref{ex:keys} and the pricing lemmas
+(Lemmas~\ref{pc:lp-winner}, \ref{pc:fp-winner}, \ref{pc:lp-signed}
+and~\ref{pc:fp-signed}) produce them. We group the local steps of a
+probe, that is, its update and its corrections, into one \emph{event}.
+
+\begin{definition}[Thresholds, events and interval records]
+\label{hs:record}
+A \emph{threshold} in a direction is a rational number $a$. Its
+\emph{outcome} at a guess $z$ on an axis of that direction is
+$\sgn(z-a)\in\{-1,0,+1\}$. An event owns a list of thresholds, at most
+a fixed number $c_{\rm t}$ in each direction, and for each descriptor
+a \emph{factor function} $\Phi$ from the outcome patterns of the
+thresholds of its directions to an interval
+$[\lambda_{\rm f}^{-1},\lambda_{\rm f}]$, where $\lambda_{\rm f}\ge1$ is
+a fixed constant. The factor of the event at an expert $(\desc,z)$ is
+$\Phi$ at the outcomes of the thresholds at the coordinates of $z$.
+Patterns realized by no guess vector are assigned the value
+$\lambda_{\rm f}^{-1}$.
+
+An \emph{interval record} of a threshold $a$ is an interval $J$ of the
+extended line, with an open or closed flag at each finite endpoint,
+such that $a\in J$. The record $\{a\}$ is \emph{exact}. The
+\emph{allowed set} of $J$ at an integer $z$ is
+$\{\sgn(z-a'):a'\in J\}$. A record $J'$ \emph{widens} $J$ if
+$J\subseteq J'$.
+\end{definition}
+
+A winner probe has one threshold per direction, the key at the shifted
+price $y+\exshift f$ (Lemma~\ref{ex:keys}(b)). A signed probe of the
+linear program has the boundaries of its common bins, pulled back to
+the guess axis, as thresholds (Lemma~\ref{pc:lp-signed}). A signed
+probe of the fixed-point algorithm has the keys at its one or two test
+prices, and under the boosted-count rule of Definition~\ref{sg:rule}
+also the keys of the ground directions at the parent's posted price
+$Y^{\rm prev}$, which fix the rate; we let each probe of the call own a
+copy of these. In each case the gain and every correction depend on
+the guesses only through the outcomes of the probe's own thresholds,
+as Definition~\ref{hs:record} requires. Every update and correction of
+a linear-programming probe lies between two positive constants, and a
+probe has at most $K_{\rm c}$ corrections, a constant for linear
+programming (Definition~\ref{sg:signed-contract}). Hence a fixed
+$\lambda_{\rm f}$ bounds the factors of linear-programming events. For
+fixed points we never widen, and the bound $\lambda_{\rm f}$ is not
+needed.
+
+The weight of an expert is its initial weight times a \emph{return
+expression} in the event factors. Such an expression is built from
+event factors and positive constants by products and by maps
+$x\mapsto a+bx$ with $a,b\ge0$. Affine exits $1-s_u+s_uP$, the
+discounted exits $1-s_u+s_uP/\Gamma$ and group discounts $P/\Gamma$ of
+Lemma~\ref{ex:restart}, and repetition returns $(1+P)/2$ are of this
+form. Each event occurs at most once in the expression, since a
+completed subtree enters its ancestors only through its return.
+
+Given an interval record for each threshold, the \emph{conservative
+factor} of an event at $z$ is the least value of $\Phi$ over all
+outcome patterns whose outcome for each threshold lies in its allowed
+set at $z$. With exact records it is the factor itself. The
+conservative value of a return expression replaces every event factor
+by its conservative factor.
+
+\begin{lemma}[Conservative evaluation]\label{hs:conservative}
+Fix a descriptor of the class, and put
+$C_{\rm w}=2\binom{q+1}{2}\log\lambda_{\rm f}$.
+\begin{enumerate}[label=(\alph*)]
+\item If every record of one family widens the corresponding record of
+another family, then every conservative factor, and the conservative
+value of every return expression, under the first family is at most
+that under the second.
+\item The conservative factor of an event is determined, in the sense
+of Definition~\ref{ex:cuts}, by the cut family consisting of the cuts
+$\lceil a\rceil-1$ and $\lfloor a\rfloor$ in $[-4R,4R-1]$ for all
+finite endpoints $a$ of the event's records, on the axes of the
+corresponding directions.
+\item Suppose the records $J'$ widen the records $J$, and at a guess
+vector $z$ at most $k'$ thresholds in each direction have a larger
+allowed set under $J'$ than under $J$. Then for every return
+expression $E$ the conservative values satisfy
+\[
+            \log E^{J'}(z)\ \ge\ \log E^{J}(z)-C_{\rm w}k'.
+\]
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+A larger allowed set can only lower a minimum, and the maps that build
+return expressions are nondecreasing in each argument. This proves (a).
+For (b), the allowed set of $J$ at an integer $z$ is fixed by three
+facts: whether $J$ has a point below $z$, whether $z\in J$, and whether
+$J$ has a point above $z$. For a finite endpoint $a$ these facts can
+change only between integers separated by one of the cuts
+$\lceil a\rceil-1$, $\lfloor a\rfloor$, by Lemma~\ref{ex:keys}(a). When
+$a$ is an integer the two cuts isolate $z=a$, which accounts for the
+flags.
+
+For (c), each threshold belongs to one event, so at most
+$\binom{q+1}{2}k'$ events have a threshold whose allowed set changes,
+and the other conservative factors are unchanged. For an affected event
+both conservative factors lie in $[\lambda_{\rm f}^{-1},\lambda_{\rm f}]$,
+so the factor drops by a ratio of at most $\lambda_{\rm f}^2$. These
+ratios multiply through a return expression. Indeed, let $E'$ and $E$
+be the values of a subexpression under the two families, and suppose
+$E'\ge e^{-c}E$, where $c\ge0$ is the sum of the logarithmic drops of
+the events inside it. For a product these sums add. For a map
+$x\mapsto a+bx$ with $a,b\ge0$ we have $a+bE'\ge a+be^{-c}E\ge
+e^{-c}(a+bE)$. Since each event occurs at most once, the total drop is
+at most $\binom{q+1}2k'\cdot2\log\lambda_{\rm f}=C_{\rm w}k'$.
+\end{proof}
+
+A \emph{widening} of a completed part of the history replaces the
+interval records of its thresholds by records that widen them, and
+replaces the record of each event, in the sense of
+Definition~\ref{ex:actual}, by its conservative factor with the cut
+family of Lemma~\ref{hs:conservative}(b). The algorithm never evaluates
+conservative factors; it keeps only the endpoints, which give the cuts
+of the entry measure. Lemmas~\ref{hs:widening}
+and~\ref{hs:simultaneous} choose the new records.
+
+\begin{lemma}[Widening]\label{hs:widening}
+Consider the interval records of all thresholds of one direction in a
+completed part of a history, and let $n$ be the total number of their
+finite endpoints, counted with multiplicity. Fix an integer $k\ge1$.
+Order the endpoints by value, breaking ties by a fixed rule, and mark
+the endpoints at positions $k,2k,3k,\ldots$ in this order. Replace every
+unmarked lower endpoint by the value of the nearest marked endpoint
+preceding it, and every unmarked upper endpoint by the value of the
+nearest marked endpoint following it, using $-\infty$ or $+\infty$ when
+there is none. An endpoint whose value changes becomes open, and the
+others keep their flags. Then:
+\begin{enumerate}[label=(\alph*)]
+\item every new record widens the old one, so every factor of the
+widened history is pointwise at most the factor it replaces, and it is
+determined by the cuts of the new endpoints
+(Lemma~\ref{hs:conservative}(a),(b));
+\item at every integer $z$, fewer than $2k$ thresholds have a larger
+allowed set under the new records;
+\item the new records have $n$ endpoints, of which at most
+$\lfloor n/k\rfloor$ distinct values are finite;
+\item the operation costs $O(n\log(n+2))$ operations plus one copy of
+each endpoint value, in either model.
+\end{enumerate}
+The operation may be applied again to the new records, with the
+endpoint multiplicities kept.
+\end{lemma}
+\begin{proof}
+Lower endpoints move down and upper endpoints move up, and an endpoint
+becomes open only at a new value, so the new records widen the old
+ones. For (b), a threshold whose allowed set grows at $z$ gains an
+outcome realized by a point of $J'\setminus J$. Suppose the gain comes
+from the lower side, where the endpoint moved from $a$ to $a'<a$, so the
+new points lie in $(a',a]$. A new outcome at $z$ requires $a'<z\le a$.
+Indeed, for $z>a$ every new point realizes the outcome $+1$, which
+points of $J$ at or just above $a$ already realize, and for $z\le a'$
+every new point realizes $-1$, which the same points of $J$ already
+realize. Let $p$ be the
+last marked position whose value is less than $z$, or the beginning of
+the order if there is none. A lower endpoint with $a'<z\le a$ is
+unmarked; its nearest marked predecessor has value $a'<z$ and therefore
+lies at or before $p$; and its own value is at least $z$, so it lies
+after $p$. Hence it lies strictly between $p$ and the next marked
+position, and there are fewer than $k$ such endpoints. The upper side
+is symmetric, which gives fewer than $2k$ thresholds in total. Part (c)
+holds because every new finite value is the value of a marked endpoint,
+and (d) is a sort and a scan.
+\end{proof}
+
+Linear-programming winner probes store all their keys as short
+combinations of a few long numbers shared by all directions
+(Section~\ref{hs:lp}). Widening each direction separately would select
+different probe times in different directions and lose this sharing.
+The next lemma widens all directions at once and selects few times.
+Here each probe time $\tau$ has a key $\kappa_\omega(\tau)$ in every
+direction $\omega$, and each finite endpoint in direction $\omega$
+refers to a time whose key in direction $\omega$ equals the endpoint.
+Initially both endpoints of an exact record refer to the probe of the
+threshold. If $m_\omega$ endpoints refer to $\tau$ in direction
+$\omega$, give $\tau$ exactly $\max_\omega m_\omega$ \emph{copies}, and
+assign its endpoints in each direction injectively to its copies.
+Write $L'$ for the total number of copies.
+
+\begin{lemma}[Simultaneous widening]\label{hs:simultaneous}
+Let $k\ge1$ be an integer. One can widen all records so that at every
+guess fewer than $4k$ thresholds per direction have a larger allowed
+set, every new finite endpoint refers to a time whose key in that
+direction equals it, the new finite endpoints refer to
+$O((L'/k)\log(N+2))$ copies, and the new total number of copies is
+$O(L'\log(N+2))$. With $\softO(N^2)$ directions the cost is
+$\softO(N^2L')$ operations on records of polylogarithmic length, plus
+one copy of each endpoint value, in either model. The factors of the
+widened history are pointwise at most those they replace.
+\end{lemma}
+\begin{proof}
+In each direction order the endpoints by value, breaking ties by a
+fixed rule, and cut the order into consecutive blocks of $k$ endpoints,
+the last possibly shorter. A full block contains endpoints of $k$
+different copies, since the assignment to copies is injective in each
+direction. We select a set of copies meeting every full block. If
+$k<32$ select all copies. Otherwise let $H$ be the power of two with
+$16\le k/H<32$ and put $\gamma=k/H$. With the copies as objects and the
+full blocks not yet met as groups, Lemma~\ref{pc:hash} gives a coloring
+for which
+\[
+ \Sigma_2=\gamma^{-2}\sum_g(n_{g0}-\gamma)^2+\frac{mH}{8L'}\,n_0
+\]
+is at most its expectation, where $m$ is the number of groups. For a
+uniformly random coloring, $\EE n_{g0}=\gamma$ and, by pairwise
+independence, $\EE(n_{g0}-\gamma)^2\le\gamma$, and $\EE n_0=L'/H$.
+Hence $\EE\Sigma_2\le m/\gamma+m/8\le3m/16$. Select the copies of color
+zero. Every group with $n_{g0}=0$ contributes one to the first sum, so
+fewer than $m/2$ groups remain unmet, and $n_0\le3L'/(2H)<48L'/k$.
+After $O(\log(N+2))$ rounds every full block is met, since the number of
+blocks is polynomial.
+
+Call an endpoint selected if its copy is selected. In each direction
+move every unselected lower endpoint to the value of the nearest
+selected endpoint preceding it, and every unselected upper endpoint to
+the nearest selected endpoint following it, as in
+Lemma~\ref{hs:widening}, and let it refer to the time of that endpoint.
+Between consecutive selected endpoints of a direction there are fewer
+than $2k$ endpoints, since every full block contains a selected one.
+The argument of Lemma~\ref{hs:widening}(b), with runs of fewer than
+$2k$ unselected endpoints, shows that fewer than $4k$ thresholds per
+direction gain an allowed outcome at any guess. A selected endpoint
+receives the moved endpoints of the two adjacent runs and keeps its
+own, so each selected copy is referred to at most $4k$ times in each
+direction, which bounds the new number of copies. The cost consists of
+sorts and scans of the $\softO(N^2L')$ endpoint records and the
+$O(\log(N+2))$ applications of Lemma~\ref{pc:hash}, whose objects have
+$O(\log(N+2))$-bit indices. The last assertion is
+Lemma~\ref{hs:conservative}(a).
+\end{proof}
+
+\subsection{Retention}\label{hs:retention-sec}
+
+For linear programming the expert count has logarithm $B_0=\softO(N^4)$
+and the root needs $T=\Theta(B_0)$ trials. Keeping every comparison
+would make each history as long as the number of probes of its class.
+The analysis of Section~\ref{pr:sec} transports progress downward with
+geometrically decaying mass, so the returns of a class matter less and
+less as one moves up from its activation. We use this in two ways. A
+class is not retained above the level where its mass bound becomes
+too small. Below that level its completed records are widened with an
+allowance that grows as the mass bound shrinks.
+
+Write $l_u$ for the number of probes of a fixed class in the subtree of
+a call $u$ on the path from its activation upward, in one root trial,
+counting a probe once regardless of its corrections. We use the
+following facts from the other sections.
+\begin{enumerate}[label=(F\arabic*)]
+\item\label{hs:R1} For each class and each such call $u$ there is a
+public number $U_u>0$ such that the analysis of Section~\ref{pr:sec}
+integrates the logarithms of the return factors of the class at $u$
+against nonnegative measures on true experts of total mass at most
+$U_u$, for every consistent hypothesis. Moving upward, $U_u$ does not
+increase.
+\item\label{hs:R2} Every event factor of the class is at least
+$\lambda_{\rm f}^{-1}$, every affine return is at least a fixed positive
+constant, every initial weight lies in $[e^{-B_0},1]$, the class has at
+most $e^{B_0}$ experts, and the actual weights obey Lemma~\ref{ex:restart}(d) with a
+bound $\Gamma$ satisfying $\log\Gamma=O(\log(N+2))$.
+\end{enumerate}
+
+\begin{lemma}[Live log bound]\label{hs:live-bound}
+Under~\ref{hs:R2} there is a constant $C_1$ such that, for every expert
+and every call $u$ whose children pass returns of the class to $u$,
+the logarithm of the return factor at $u$ is at most
+\[
+            V_0:=C_1\bigl(1+B_0+D+T\log(N+2)\bigr).
+\]
+\end{lemma}
+\begin{proof}
+The return factor is the weight at the exit of $u$ divided by the
+weight at its entry. By Lemma~\ref{ex:restart}(d) the exit weight is at
+most $\Gamma e^{B_0}$. The entry weight is the initial weight, at least $e^{-B_0}$, times
+the returns of the completed siblings along the path, at most a
+constant number per level, times the returns of the completed trials of
+the epoch and at most $1+T$ group discounts of
+Lemma~\ref{ex:restart}. Each return is at least a fixed positive
+constant, and each discount is at least $1/\Gamma$ times such a return.
+Hence the entry weight is at least $e^{-B_0-O(T+D)}\Gamma^{-(1+T)}$. Since
+$\log\Gamma=O(\log(N+2))$ and $B_0\ge\log(N+2)$, the ratio has logarithm
+$O(1+B_0+D+T\log(N+2))$.
+\end{proof}
+
+\begin{lemma}[Retention cutoff]\label{hs:retention}
+Assume~\ref{hs:R1} and~\ref{hs:R2}, and fix a constant
+$\delta_{\rm ret}\in(0,1)$. A class is \emph{retained} at a call $u$ on
+the path from its activation if
+\begin{equation}\label{hs:eq:keep}
+                  U_uV_0\ge\frac{\delta_{\rm ret}}{1+D},
+\end{equation}
+and then $u$ passes the return of the class to its parent. At the
+first ancestor $u'$ where~\eqref{hs:eq:keep} fails, the class starts at
+unit weights at the entry of $u'$, receives the returns of the
+children of $u'$, and its result is \emph{dropped}: $u'$ returns the factor
+one for it. The subtree of $u'$ is an \emph{epoch} of the class. If the
+class is retained at the root, all trials form one epoch. At a retained
+call $u$ at which a widening is scheduled, widen the completed records
+of the class by Lemma~\ref{hs:widening} or Lemma~\ref{hs:simultaneous}
+with allowance
+\[
+     k_u=\left\lfloor\frac{\delta_{\rm ret}}{4C_{\rm w}(1+D)U_u}\right\rfloor ,
+\]
+and skip the widening if $k_u=0$. For a class retained at the root,
+merge its completed trial batches in binary fashion, and at a scheduled
+merge of $b'$ trials widen with allowance
+$\lfloor b'k^{\circ}/(1+\lceil\log_2T\rceil)\rfloor$, where $k^{\circ}$ is
+the quantity in the floor defining $k_u$ for the root. Then:
+\begin{enumerate}[label=(\alph*)]
+\item \emph{Omission.} At the first nonretaining ancestor $u'$, the
+positive part of the integrated logarithm of the dropped return is
+less than $\delta_{\rm ret}/(1+D)$.
+\item \emph{Widening.} A widening at a retained call $u$ lowers the
+logarithm of the return of every expert at $u$ by at most
+$\delta_{\rm ret}/((1+D)U_u)$, hence lowers its integral in~\ref{hs:R1}
+by at most $\delta_{\rm ret}/(1+D)$. The merges of a class retained at
+the root lower the integrated logarithm of the product of its trial
+returns by at most $\delta_{\rm ret}T/(1+D)$ in total.
+\item \emph{Size.} After a widening at $u$ by Lemma~\ref{hs:widening},
+each direction of the class has $O(1+l_uU_u(1+D))$ distinct finite
+endpoints. After a widening by Lemma~\ref{hs:simultaneous} with $L'$
+copies, $O((1+L'U_u(1+D))\log(N+2))$ copies are referred to.
+For a merge of $b'$ trials the same bounds hold with $l_u$ replaced by
+$b'l_{\rm root}$ and with an additional factor $\log(T+2)$.
+\item \emph{Exponent.} Suppose there are constants $a,b,c\ge0$ and
+$0<h\le1$ such that $U_u\le N^al_u^{-h}\log^c(N+2)$ for every call $u$
+on the path and $V_0\le N^b\log^c(N+2)$. Then every retained call $u$
+satisfies $l_uU_u=\softO\bigl(N^{(a+b)/h-b}\bigr)$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For (a), the children of $u'$ pass their returns to $u'$, so
+Lemma~\ref{hs:live-bound} applies at $u'$: the logarithm of the
+dropped return is at most $V_0$ for every expert. Integrating against
+a measure of mass at most $U_{u'}$ gives at most
+$U_{u'}V_0<\delta_{\rm ret}/(1+D)$.
+
+For (b), a scheduled widening enlarges allowed sets for fewer than
+$4k_u$ thresholds per direction at every guess, by
+Lemmas~\ref{hs:widening} and~\ref{hs:simultaneous}.
+Lemma~\ref{hs:conservative}(c), applied to the records before and
+after this widening, lowers the logarithm of each return by at most
+$4C_{\rm w}k_u\le\delta_{\rm ret}/((1+D)U_u)$, and the measures
+of~\ref{hs:R1} have mass at most $U_u$. At the root the same
+computation gives at most
+$\delta_{\rm ret}b'/((1+D)(1+\lceil\log_2T\rceil))$ for a merge of
+$b'$ trials, applied to the logarithm of the product of their returns.
+Merges of the same size are disjoint, their sizes sum to at most $T$,
+and there are at most $1+\lceil\log_2T\rceil$ sizes.
+
+For (c), each probe contributes at most $2c_{\rm t}$ endpoints per
+direction, so the records of $u$ have $O(l_u)$ endpoints per direction.
+If $k_u\ge1$ then $k_u\ge\delta_{\rm ret}/(8C_{\rm w}(1+D)U_u)$, and
+Lemma~\ref{hs:widening}(c) gives $O(l_u/k_u)=O(l_uU_u(1+D))$ distinct
+finite values. If $k_u=0$ then $4C_{\rm w}(1+D)U_u>\delta_{\rm ret}$, and the
+trivial bound $O(l_u)$ has the same form. The other bounds follow in
+the same way from Lemma~\ref{hs:simultaneous}.
+
+For (d), a retained call satisfies
+$N^{a+b}l_u^{-h}\log^{2c}(N+2)\ge\delta_{\rm ret}/(1+D)$, so
+$l_u=\softO(N^{(a+b)/h})$. Hence
+$l_uU_u\le N^al_u^{1-h}\log^c(N+2)=\softO(N^{a+(1-h)(a+b)/h})$, and
+$a+(1-h)(a+b)/h=(a+b)/h-b$.
+\end{proof}
+
+Section~\ref{pr:sec} charges the losses of (a) and (b) at the call or
+merge where they occur. At most $1+D$ classes are active along a path,
+so the losses at one call sum to $O(\delta_{\rm ret})$, and those at the
+root to $O(\delta_{\rm ret}T)$. A sufficiently small constant
+$\delta_{\rm ret}$ is absorbed by the margins of
+Theorem~\ref{pr:schedule}.
+
+\subsection{Queries on the entry measure}\label{hs:queries}
+
+Inside a block, pricing uses the virtual weights of
+Section~\ref{ex:blocks-sub}: the entry measure $\psi_{\mathcal K}$ of
+the old cuts, multiplied by the factors and affine exits of the events
+of the block so far. On each axis the entry measure has the form of
+Definition~\ref{ex:entry}. With cuts and walls $c_0\le\cdots\le c_{m+1}$,
+the gap $\{c_{l-1}+1,\ldots,c_l\}$ carries one unit, spread uniformly if
+it is nonempty and as an atom at $c_l$ otherwise.
+
+\begin{lemma}[Mass and quantiles]\label{hs:gap-queries}
+Let $F(z)$ be the entry mass of the integers at most $z$ on one axis.
+Let $\rho(z)$ be the number of indices $l\in\{0,\ldots,m+1\}$ with
+$c_l\le z$. If $c_0\le z<c_{m+1}$, let $c$ be the largest and $c'$ the
+smallest element of the list with $c\le z<c'$. Then
+\[
+             F(z)=\rho(z)-1+\frac{z-c}{c'-c},
+\]
+while $F(z)=0$ for $z<c_0$ and $F(z)=m+1$ for $z\ge c_{m+1}$. For
+$0<\theta\le m+1$, put $l=\lceil\theta\rceil$. The least integer $z$
+with $F(z)\ge\theta$ is $c_{l-1}+\lceil(\theta-l+1)(c_l-c_{l-1})\rceil$
+if $c_l>c_{l-1}$, and $c_l$ otherwise. Consequently the mass of an
+integer interval, and the conditional quantile of the entry measure on
+it at a given fraction, cost $O(1)$ arithmetic operations in addition
+to a constant number of rank queries (computing $\rho$) and selection
+queries (computing $c_l$ from $l$) in the sorted multiset of cuts.
+\end{lemma}
+\begin{proof}
+The unit of the gap ending at $c_l$ contributes one to $F(z)$ if
+$c_l\le z$, contributes $(z-c_{l-1})/(c_l-c_{l-1})$ if
+$c_{l-1}\le z<c_l$, and contributes zero otherwise. The gaps of the
+first kind are those with $1\le l\le\rho(z)-1$, and at most one gap is
+of the second kind. For the inverse, the gaps before the $l$th
+contribute exactly $l-1<\theta$ at every $z\ge c_{l-1}$, and within the
+$l$th gap $F(c_{l-1}+j)-(l-1)=j/(c_l-c_{l-1})$; an atom reaches its full
+value at $c_l$.
+\end{proof}
+
+When the old cuts of a direction are stored as several sorted arrays,
+the rank of a value in their union is the sum of its ranks, with ties
+broken by array index. The element of a given rank in the union is
+found by a binary search in each array for its first element whose rank
+in the union is at least the given one, followed by taking the least
+candidate. With polylogarithmically many arrays, a rank or selection
+query therefore takes polylogarithmically many accesses to single array
+entries, in polylogarithmically many rounds, and the accesses of one
+round can be issued together.
+
+The thresholds of the events of the current block are exact, since no
+record made inside a block is widened before it ends. In each direction
+their cuts divide the axis into \emph{fresh cells}. The \emph{fresh
+boxes} of a descriptor are the products of fresh cells over its axes.
+
+\begin{lemma}[Block representation]\label{hs:block-rep}
+On every fresh box of a descriptor, the virtual weights equal a
+multiplier, common to the whole box, times the entry measure
+restricted to the box. In particular their restriction to the box is a
+product over the axes of entry measures restricted to cells. The
+multiplier is the value of the return expression of the events of the
+block so far, at the outcomes of their thresholds on the box.
+\end{lemma}
+\begin{proof}
+Each event of the block applies a factor determined by the outcomes of
+its thresholds, which are constant on fresh cells. An affine exit mixes
+the current value with the value at the entry of its frame, which on
+the box is again a common multiple of the entry measure.
+\end{proof}
+
+Pricing a probe thus needs the \emph{block representation}: the
+multiplier of every fresh box of every descriptor, the entry mass of
+every fresh cell of every direction, and conditional quantiles of the
+entry measure on fresh cells, or masses of subintervals of fresh cells,
+at points requested by pricing. The pricing procedures of
+Section~\ref{pc:sec} request a bounded number of such points per fresh
+cell, in a bounded number of passes, for winner types and for the
+linear-programming signed type.
+
+\subsection{Bit cost for fixed points}\label{hs:fp}
+
+For fixed points we keep every class to the root and never widen.
+Guesses, keys and cuts have $\softO(L)$ bits, and random access makes
+the old cuts of a direction available by binary search.
+
+\paragraph{Old cuts.}
+For each direction keep its old cuts as a list of sorted arrays whose
+lengths are distinct powers of two, as in a binary counter. At the end
+of a block insert the cuts of the block as a new array and merge arrays
+of equal length. Each cut is merged $O(\log(d+L))$ times, so insertion
+costs $\softO(L)$ per cut, amortized. Rank and selection in the union
+of the arrays take polylogarithmically many accesses and comparisons of
+$\softO(L)$-bit integers.
+
+\begin{lemma}[Winner histories for fixed points]\label{hs:fp-winner}
+For a winner type of arity $q\in\{2,\ldots,6\}$, the block
+representation of a probe, with exact masses and with relative
+approximations of the masses to accuracy $(d+L+2)^{-C}$ for any fixed
+$C$, can be produced, and the history maintained, in
+$\softO(d^{q+1}+d^2L)$ bit operations per probe, amortized, when pricing
+requests a bounded number of quantiles per fresh cell.
+\end{lemma}
+\begin{proof}
+A probe adds $O(1)$ cuts per direction, so insertion costs
+$\softO(d^2L)$ per probe. Each of the $\softO(d^2)$ directions has
+polylogarithmically many fresh cells, and each mass or quantile costs
+polylogarithmically many accesses and $\softO(L)$ bit operations by
+Lemma~\ref{hs:gap-queries}. A relative approximation of a positive
+rational with $\softO(L)$-bit numerator and denominator is obtained by
+locating its leading binary position and keeping $O(\log(d+L))$ digits,
+in $\softO(L)$ bit operations. The multipliers are values of return
+expressions with polylogarithmically many factors and exits from fixed
+rational alphabets, so they have polylogarithmic bit length. Evaluating
+them on the polylogarithmically many fresh boxes of each of the
+$\softO(d^{q+1})$ descriptors costs $\softO(d^{q+1})$.
+\end{proof}
+
+For signed types a block has more fresh cuts, since a probe may make
+$\softO(L)$ corrections, and pricing evaluates many mean bids. We use
+three devices. Fresh boxes that no additive expert can occupy are
+discarded. Multipliers are kept as short floating-point numbers. A
+mean bid is computed one option at a time, using that the term of
+option $i$ in the bid~\eqref{sg:bid} depends only on the $q$
+comparisons involving position $i$, and a range-sum index over the
+pivots.
+
+\paragraph{Live boxes.}
+A fresh box of a descriptor, with cell $I_{ij}$ on the axis $\{i,j\}$,
+is \emph{live} if there are integers $z_1,\ldots,z_q$, with $z_0=0$,
+such that $z_i-z_j\in I_{ij}$ for all $0\le j<i\le q$. Every additive
+expert, in particular every true expert, lies in a live box. After each
+event, apply the factor zero to the experts of every newly nonlive box,
+both in the virtual and in the actual weights, including their shares
+of the values saved at entries of frames inside the block. This
+\emph{discard} factor takes the values zero and one and is determined
+by the fresh cuts. It has mean at most one under any weights, so it is
+priced on the weights it multiplies by Lemma~\ref{ex:wealth}(a), which
+admits nonnegative factors. It is not a pricing factor:
+Definition~\ref{sg:signed-contract} and Lemma~\ref{sg:contract-use}
+concern only the update and the corrections, which stay positive. The
+proofs of Lemma~\ref{ex:wealth}(b),(c) and Lemma~\ref{ex:restart} use
+only that every factor is nonnegative, determined by the cuts of its
+record, and priced on the weights it multiplies, so they apply
+unchanged. Discards occur only in the fixed-point algorithm, which never
+widens, so the lower bound $\lambda_{\rm f}^{-1}$ of
+Definition~\ref{hs:record} and~\ref{hs:R2} is not needed for them.
+A discard never touches a true expert. Hence no true score changes, and
+the return floors of Section~\ref{pr:sec}, which are used only on true
+experts, still hold.
+
+\begin{lemma}[Live boxes]\label{hs:live}
+Let a block have at most $K$ fresh cuts in each direction. Each
+descriptor of arity $q$ has $O((q^2K)^q)$ live boxes. If
+$K=\softO(L)$ and $q\ge4$, the live boxes of one descriptor can be
+updated after an event that adds $O(1)$ cuts per direction in
+$\softO(L^q)$ bit operations.
+\end{lemma}
+\begin{proof}
+A cell is an integer interval $\{c+1,\ldots,c'\}$ between consecutive
+cuts, and $z_i-z_j\in\{c+1,\ldots,c'\}$ says that the point
+$(z_1,\ldots,z_q)$ lies on prescribed sides of the hyperplanes
+$z_i-z_j=c+\frac12$ and $z_i-z_j=c'+\frac12$, which contain no integer
+point. Hence distinct live boxes contain integer points in distinct
+regions of the arrangement of the $k\le\binom{q+1}2(K+2)$ hyperplanes
+$z_i-z_j=c+\frac12$. Inserting the hyperplanes one at a time shows that
+$k$ hyperplanes in $\RR^q$ have at most $\sum_{i\le q}\binom ki$
+regions: a new hyperplane splits only the regions it meets, and these
+correspond to the regions of the arrangement it induces on itself.
+
+An event adds $O(1)$ cuts per direction, so each live box splits into
+$O(1)$ candidate boxes. A candidate prescribes integer bounds
+$\alpha_{ij}\le z_i-z_j\le\beta_{ij}$. It is live if and only if the
+graph on $\{0,\ldots,q\}$ with an arc of length $\beta_{ij}$ from $j$ to
+$i$ and an arc of length $-\alpha_{ij}$ from $i$ to $j$ has no negative
+cycle. Indeed, without a negative cycle the integer shortest-path
+distances from an added source, shifted so that vertex $0$ gets zero,
+give a solution, and with one, adding the bounds around it gives a
+contradiction. There are $O(1)$ simple cycles. Split each cycle into two
+paths of at most $\lceil(q+1)/2\rceil$ arcs. For every choice of cells
+on the arcs of a path compute its length. This gives
+$\softO(L^{\lceil(q+1)/2\rceil})$ numbers of $\softO(L)$ bits per path.
+Sorting the lengths of the first path together with the negated lengths
+of the second assigns short ranks, and a cycle test then compares two
+ranks. The preparation costs
+$\softO(L^{\lceil(q+1)/2\rceil+1})\le\softO(L^q)$ for $q\ge4$. Cells are
+identified by short indices after the cuts of each direction are sorted
+once, so each of the $\softO(L^q)$ candidates costs polylogarithmic work.
+\end{proof}
+
+\paragraph{Multipliers.}
+On each live box keep the multiplier of Lemma~\ref{hs:block-rep},
+together with the values saved at the entries of the open frames, a
+stack of $O(\log(d+L))$ entries copied when the box splits. At an event,
+compute once per descriptor the factor for each of the boundedly many
+outcome patterns of the event's thresholds, in $\softO(L)$ bit
+operations, and give each box the index of its pattern. Store all these
+numbers as positive floating-point numbers with $O(\log(d+L))$ digits
+and short exponents. Round each product, and each sum of two positive
+terms, downward to relative error $(d+L+2)^{-C}$ for a large constant
+$C$. In a sum whose leading exponents differ by more than the number of
+retained digits plus three, drop the smaller term, which loses a
+relative error of the same order. Products add relative errors, and
+sums of positive terms do not increase them. Each multiplier depends on
+polylogarithmically many roundings, and every factor and affine exit
+lies between two positive constants, so exponents stay polylogarithmic
+and the accumulated relative error is at most $(d+L+2)^{-C+O(1)}$.
+These approximations serve pricing only; the factors applied to the
+experts are the exact ones.
+
+\begin{lemma}[Signed histories for fixed points]\label{hs:fp-signed}
+Consider a signed type of arity $q\in\{4,5,6\}$, let $\tau>0$ with
+$1/\tau=\softO(L)$, and let $D_{\rm b}$ be a bound on $\|b_e(y)\|_1$ for
+all experts and prices~\eqref{sg:norm}. Suppose a block has
+$\softO(L)$ fresh cuts per direction. In each pricing attempt one can
+build, in $\softO(d^{q+1}L^q+d^2L^3)$ bit operations including the
+update of the live boxes after the preceding event, one fixed
+probability distribution on experts whose normalized mean bid differs
+in $\ell_1$ from the normalized mean bid of the virtual weights by at
+most $\tau$, simultaneously at every test price. One can also build an
+index that answers each query for this mean bid at a given test price
+in $\softO(d^qL)$ bit operations.
+\end{lemma}
+\begin{proof}
+\emph{Weights.} Give each live box the weight equal to its multiplier
+times the product of short relative approximations of the entry masses
+of its cells. Round these weights down to integer counts on a common
+scale with $O(\log(d+L))$ more bits than the logarithm of the number of
+boxes. This loses at most a fraction $\tau/(8D_{\rm b})$ of the total,
+and for $C$ large the relative errors in the multipliers and masses
+contribute at most another $\tau/(8D_{\rm b})$. Losing a fraction
+$\lambda$ of a positive measure changes a normalized expectation of a
+vector function of $\ell_1$ norm at most $D_{\rm b}$ by at most
+$2\lambda D_{\rm b}$ in $\ell_1$. These two steps cost at most $\tau/2$.
+
+\emph{Quantile lists.} By rule (B) of Definition~\ref{sg:rule} the rate
+of an expert is determined by its cells on the ground axes, since the
+keys at $Y^{\rm prev}$ are among the thresholds; under rule (L) the
+rate is part of the descriptor. Group the boxes of each descriptor by
+rate. For a group and an axis, let $m_I$ be the fraction of the group's
+count on boxes whose cell on that axis is $I$. On $I$ replace the
+conditional entry measure by $K_I$ equally weighted conditional
+quantiles at the midpoints of $K_I$ equal-mass parts, where $K_I$ is
+the least power of two at least $1+16\binom{q+1}2D_{\rm b}m_I/\tau$.
+The strict and weak cumulative probabilities of the quantile list
+differ from those of the conditional measure by at most $1/K_I$ at
+every point, so the law of the outcome against any fixed key changes
+in $\ell_1$ by at most $4/K_I$. At a fixed test price, at most one
+fresh cell of an axis contains the key, and on every other cell the
+outcome is constant. Replacing the axes one at a time, conditionally on
+the box, changes the joint law of the outcomes of the group in $\ell_1$
+by at most $\sum_{\{i,j\}}4m_{I_{ij}}/K_{I_{ij}}\le\tau/(4D_{\rm b})$,
+where $I_{ij}$ is the cell containing the key. The bid is a function of
+these outcomes and the rate, so the normalized mean bid moves by at
+most $\tau/4$. The total error is at most $\tau$. On each axis
+\[
+           \sum_IK_I\le\sum_I\Bigl(2+32\tbinom{q+1}2D_{\rm b}\,m_I/\tau\Bigr)
+                     =\softO(L),
+\]
+since there are $\softO(L)$ cells and $\sum_Im_I=1$. For each direction
+and fresh cell, compute the conditional quantile lists of all dyadic
+lengths up to the largest possible one, $\softO(L)$ quantiles per cell,
+by Lemma~\ref{hs:gap-queries}, at $\softO(L)$ bit operations each. Add
+the current pivot price to the entries of ground directions, sort
+together the entries of all directions with the same $w$, and replace
+them by short ranks. This costs $\softO(d^2L^3)$.
+
+\emph{Projected samples.} For each descriptor, rate group and inside
+position $i$, add the counts of boxes that agree on the cells of the
+$q$ axes involving $i$. For each resulting projected box enumerate the
+product of its $q$ quantile lists, and give each sample the projected
+count divided by the product of the list lengths. The projected boxes
+are distinct tuples of cells, so the number of samples is at most the
+product over the $q$ axes of $\sum_IK_I$, that is $\softO(L^q)$ per
+descriptor. The weights have a common denominator, a product of powers
+of two and the count total. For each slot tuple, rate and position $i$,
+put the samples of all pivots and birth depths into a $q$-dimensional
+range-sum index on their comparison entries, shifted by the pivot
+price: a balanced tree on the first coordinate whose nodes carry the
+same structure on the remaining coordinates, with weight sums at the
+last level. Every sample is copied polylogarithmically often, and an
+orthogonal box with open, closed or degenerate sides decomposes into
+polylogarithmically many canonical nodes. Building all indices costs
+$\softO(d^{q+1}L^q)$ on short records. With Lemma~\ref{hs:live} for the
+preceding event, this proves the construction cost.
+
+\emph{Queries.} At a test price $y$, compute the $\softO(d^2)$ keys and
+locate them in the sorted entry tables by binary search, in
+$\softO(d^2L)$ bit operations. For each slot tuple, rate and inside
+position $i$, and each outcome pattern of the $q$ comparisons involving
+$i$, one range query returns the weight of the samples with that
+pattern. The pattern determines whether $i$ is active and the value
+$k_i(y)$, hence the term $\theta_ew_{k_i(y)}\mathbf e_{s_i}$ of the
+bid~\eqref{sg:bid}, with the ties broken by the priority order of
+Definition~\ref{sg:rule}. Summing over the $\softO(d^q)$ triples and
+normalizing by the total count costs $\softO(d^qL)$.
+\end{proof}
+
+We use the following facts about the signed pricing procedure of
+Lemma~\ref{pc:fp-signed}. A probe makes $\softO(L)$ pricing attempts.
+Each attempt uses one distribution with the accuracy of
+Lemma~\ref{hs:fp-signed} for some $\tau$ with $1/\tau=\softO(L)$, makes
+$\softO(dL^3)$ mean-bid queries, performs $\softO(d^{q+1}L^4)$ further
+bit operations, and ends with one update or one correction, whose
+thresholds are $O(1)$ keys per direction.
+
+\begin{theorem}[History cost for fixed points]\label{hs:fp-cost}
+In the fixed-point model, per probe and exclusive of child calls, with
+amortization:
+\begin{enumerate}[label=(\alph*)]
+\item for a winner type of arity $q$, the history operations cost
+$\softO(d^{q+1}+d^2L)$ bit operations, and together with the pricing of
+Lemma~\ref{pc:fp-winner} the probe costs $\softO(d^{q+1}+d^{q-1}L^2)$
+for $3\le q\le6$ and $\softO(d^3L+d^2L^2)$ for $q=2$;
+\item for a signed type of arity $q\in\{4,5,6\}$, history and pricing
+together cost $\softO(d^{q+1}L^{q+1})$ per probe.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+Part (a) is Lemma~\ref{hs:fp-winner} together with the bound of
+Lemma~\ref{pc:fp-winner}, since $d^{q+1}+d^2L\le d^{q+1}+d^{q-1}L^2$ for
+$q\ge3$ and $d^3+d^2L\le d^3L+d^2L^2$.
+
+For (b), every event adds $O(1)$ cuts per direction, a probe has
+$\softO(L)$ events, and a block has polylogarithmically many probes, so
+a block has $\softO(L)$ fresh cuts per direction. Lemma~\ref{hs:fp-signed}
+therefore applies in every attempt, and with the facts about
+Lemma~\ref{pc:fp-signed} an attempt costs
+\[
+ \softO\bigl(d^{q+1}L^q+d^2L^3+dL^3\cdot d^qL+d^{q+1}L^4\bigr)
+   =\softO\bigl(d^{q+1}L^q+d^{q+1}L^4\bigr).
+\]
+Over $\softO(L)$ attempts this is $\softO(d^{q+1}L^{q+1})$ for $q\ge4$.
+Each event inserts $O(1)$ old cuts per direction at the end of its
+block, at $\softO(L)$ each, which adds $\softO(d^2L^2)$ per probe. The
+recording of the factors of an event costs $\softO(L)$ per descriptor
+by the paragraph on multipliers, which is within the bound.
+\end{proof}
+
+\subsection{Sequential cost for linear programming}\label{hs:lp}
+
+We now implement the history of a linear-programming class in the
+charged sequential model. A block has fewer than $L_{\rm b}^2$ probes of
+the class, where $L_{\rm b}$ is the polylogarithmic block length of
+Definition~\ref{ex:blocks}. So each direction has polylogarithmically
+many fresh cells, and each descriptor has polylogarithmically many
+fresh boxes.
+
+\paragraph{Batches.}
+A \emph{batch} is the completed history of the class in one subtree:
+the records of all its probes, in the format below. When a call
+completes, the batches of its children and the records of its block, if
+it is a block, are merged into one batch. When a trial is completed for
+a class retained at the root, its batch joins the binary merges of
+Lemma~\ref{hs:retention}. At a probe, the old cuts of a direction come
+from the batches of the completed children of all ancestors within the
+epoch, at most $r_{\max}$ per level, and from the merged trial batches.
+This is $O(\log(N+2))$ batches.
+
+\paragraph{Records of winner probes.}
+For a winner probe the threshold of a direction is the key
+$\kappa=(\mathbf e_{s_i}-\mathbf e_{s_j})^\top(y+\exshift f)
+-\mathbf 1_{\{j=0\}}h$, where $h$ is a coordinate of the price posted at
+the birth depth. Since $\mathbf e_{s_i}$ is a signed unit vector,
+$\kappa$ is a signed sum of at most three of the following numbers: the
+coordinates of $y+\exshift f$ and the coordinates of the posted prices
+on the ancestral stack. By Lemmas~\ref{ex:posting}
+and~\ref{pc:lp-winner}, all these numbers have absolute value
+$2^{\softO(N^4)}$. The \emph{time record} of the probe stores their
+integer parts. These are $\softO(N)$ \emph{long} fields of
+$\softO(N^4)$ bits, computed in $\softO(N^5)$ operations by
+Lemma~\ref{hs:arith}(a). Only the outcomes against integer guesses
+matter, so the threshold may be replaced by $\hat\kappa=\kappa$ if
+$\kappa$ is an integer and by $\hat\kappa=\lfloor\kappa\rfloor+\frac12$
+otherwise. The difference between $\hat\kappa$ and the corresponding
+signed sum of integer parts is one of $-3,-\frac52,\ldots,\frac52$,
+which a constant number of comparisons determines. The time record
+stores this \emph{correction} for each direction, together with a flag
+that replaces $\hat\kappa$ by $\pm\infty$ when it lies outside
+$[-4R,4R]$. These are $\softO(N^2)$ \emph{short} fields. Every key of
+the probe is thus reconstructed from at most three long fields and one
+short field by $O(1)$ operations.
+
+In a batch, the records of a direction are kept, after the most recent
+widening, as the sorted list of their distinct finite endpoint values.
+An entry of the list stores the index of a time copy whose key equals
+the value, which determines the long fields that reconstruct it, the
+correction, the multiplicities of the value among lower and among upper
+endpoints, and the cumulative count of endpoints up to it. All these are
+short fields. The batch also keeps its time records and, on a separate
+tape, the full endpoint lists needed for later merges and widenings.
+
+\paragraph{Records of signed probes.}
+For a signed probe of the linear program the thresholds of a direction
+are a bounded number of integers or half-integers in $[-4R,4R]$
+(Lemma~\ref{pc:lp-signed}). They are stored directly as long fields of
+$\softO(N^4)$ bits, and a batch keeps for each direction the sorted
+distinct values with multiplicities and cumulative counts. Signed
+classes are widened by Lemma~\ref{hs:widening} at every retained call
+above the block level.
+
+\paragraph{Thinning.}
+Lemma~\ref{hs:simultaneous} multiplies the number of copies by a
+logarithmic factor, so winner classes are widened on a thinned
+schedule. Fix a constant $\xi_{\rm t}>0$. Moving upward along retained
+calls, widen at the block level, then at the first call where $l_u$
+has grown by a factor at least $N^{\xi_{\rm t}}$ since the preceding
+scheduled widening, and also at the highest retained call. Schedule the
+binary trial merges of a class retained at the root in the same way,
+measuring length by the number of probes in the merged batch. Lengths
+are polynomial in $N$, so every endpoint passes through
+$O(1/\xi_{\rm t})$ scheduled widenings, and the number of copies in a
+batch with $l$ probes stays $\softO(l)$. Between scheduled widenings the
+records only accumulate. Hence a batch at an unscheduled call has at
+most $r_{\max}N^{\xi_{\rm t}}$ times as many copies as the batches at
+the last scheduled calls below it, taken together.
+
+\begin{theorem}[History cost for linear programming]\label{hs:lp-cost}
+Fix a run type of the linear-programming schedule, of arity $q$, and
+let $\mathcal M\ge N^4$ satisfy $l_uU_u\le\mathcal M$ at every retained
+call $u$ at which a widening is scheduled, for every class activated in
+runs of this type, and also at the scheduled merges of a class retained
+at the root, with $l_u$ replaced by $l_{\rm root}$. Maintaining the
+histories of such a class, including widening, rebuilding and disposal,
+and producing the block representation requested at a probe, costs the
+following numbers of charged operations per probe, amortized:
+\begin{enumerate}[label=(\alph*)]
+\item for the winner types $\mathsf W_4$, $\mathsf W_5$ and
+$\mathsf W_6^{\rm ord}$,
+\[
+   \softO\Bigl(N^{q+1}+N^6+N^{5/2}\sqrt{\mathcal MN^{\xi_{\rm t}}}\,\Bigr);
+\]
+\item for the signed type $\mathsf S_6$, whose probes make a bounded
+number of pricing attempts,
+\[
+   \softO\Bigl(N^{7}+N^3\sqrt{\mathcal M}\,\Bigr).
+\]
+\end{enumerate}
+If the cut family of a class also contains a static family, never
+widened, with at most $\mathcal M_{\rm s}$ cuts per direction, the cost
+of a probe of that class increases by
+$\softO(N^6+N^3\sqrt{\mathcal M_{\rm s}})$, and building the static
+family costs $\softO(N^6\mathcal M_{\rm s})$ once.
+\end{theorem}
+\begin{proof}
+\emph{Sizes.} Let $u$ be a call at which a widening is scheduled. By
+Lemma~\ref{hs:retention}(c) and the thinning, the batch at $u$ refers
+to $\softO(1+l_uU_u)=\softO(\mathcal M)$ copies for winner classes and
+has $\softO(\mathcal M)$ distinct values per direction for signed
+classes. By the last remark on thinning, every winner batch refers to
+$\softO(\mathcal M')$ copies, where $\mathcal M'=\mathcal MN^{\xi_{\rm t}}$.
+If a class has fewer than $L_{\rm b}$ probes per trial, its blocks are
+groups of trials and it is never widened. Then every batch has
+$\softO(TL_{\rm b})=\softO(N^4)\le\softO(\mathcal M)$ records per
+direction, since $T=\softO(N^4)$.
+
+\emph{Queries.} At a probe the block representation requires, for each
+of the $\softO(N^2)$ directions, the masses and requested quantiles of
+polylogarithmically many fresh cells, in a bounded number of passes. By
+Lemma~\ref{hs:gap-queries} and the remark after it, each pass consists
+of polylogarithmically many rounds, each with $Q=\softO(N^2)$ requests
+to array entries over all directions and batches. For a winner batch a
+request reads an entry of a directional list and then up to three long
+fields. The short fields of a batch number $F'=\softO(N^2\mathcal M')$,
+and Lemma~\ref{hs:packed}(a) reads them in
+$\softO(\sqrt{F'Q}+Q)=\softO(N^2\sqrt{\mathcal M'})$ per round. The long
+fields number $F=\softO(N\mathcal M')$ and have $b=\softO(N^4)\ge Q$
+bits, and Lemma~\ref{hs:packed}(b) reads them in
+$\softO(\sqrt{N^5\mathcal M'}+N^6)$ per round. For a signed batch the
+long fields are the values themselves, $F=\softO(N^2\mathcal M)$, and a
+round costs $\softO(\sqrt{N^6\mathcal M}+N^6)$. The final steps of
+Lemma~\ref{hs:gap-queries}, including one ceiling of a rational of
+$\softO(N^4)$ bits by Lemma~\ref{hs:arith}, cost $\softO(N^4)$ per
+requested point, hence $\softO(N^6)$ per pass. The requests of a round
+are collected by sorting the work lists of all directions, at cost
+$\softO(Q)$. A signed probe has a bounded number of attempts, each with
+a bounded number of passes.
+
+\emph{Multipliers.} For each of the $\softO(N^{q+1})$ descriptors,
+enumerate its fresh boxes and evaluate the return expression of the
+events of the block on each box. A descriptor has polylogarithmically
+many boxes and the block polylogarithmically many events, and each
+factor is evaluated in $O(1)$ operations once the outcomes on the box
+are known. These are read from the fresh cut lists of the directions,
+joined to the descriptors by sorting. This costs $\softO(N^{q+1})$ per
+probe, and $\softO(N^7)$ per attempt for signed probes.
+
+\emph{Recording and rebuilding.} Forming the time record of a winner
+probe costs $\softO(N^5)$. Recording the bounded number of signed
+thresholds per direction, including their pull-back to the guess axis
+by Lemma~\ref{hs:arith}(a), costs $\softO(N^6)$. When a batch with $l$
+probes is formed, its endpoint lists are merged and sorted in
+$\softO(N^2l)$ operations, since by the thinning a direction has
+$\softO(l)$ endpoints. A scheduled widening costs $\softO(N^2l)$ by
+Lemmas~\ref{hs:widening} and~\ref{hs:simultaneous}. Storing the batch
+for queries costs, by Lemma~\ref{hs:packed}, $\softO(Fb)$ for its long
+fields and $\softO(F')$ for its short fields, that is $\softO(N^5l)$
+for winner batches and $\softO(N^6l)$ for signed batches. Disposing of
+the batches of the children costs at most the work of writing them.
+Each probe belongs to one batch per level of its epoch and to
+$O(\log(T+2))$ merged trial batches, so it pays for $O(\log(N+2))$
+formations. This gives $\softO(N^6)$ per probe.
+
+The polylogarithmically many logical tapes, a bounded number per depth
+plus temporary lists, are simulated by Lemma~\ref{aq:tapes}. Summing
+the three parts, and using $N^2\sqrt{\mathcal M'}\le
+N^{5/2}\sqrt{\mathcal M'}$, gives (a) and (b). A static family is stored
+by Lemma~\ref{hs:packed}(b) with $F=\softO(N^2\mathcal M_{\rm s})$ and
+is queried in the same rounds.
+\end{proof}
+
+\paragraph{Heights.}
+All long fields are integer parts of prices of polynomial height, and
+packed integers have polynomial length by Lemma~\ref{hs:packed}. The
+multipliers of fresh boxes are values of return expressions with
+polylogarithmically many events whose factors have polynomial height
+(Lemmas~\ref{pc:lp-winner} and~\ref{pc:lp-signed}), so they have
+polynomial height. They are recomputed at every probe and never carried
+forward. Entry masses are rationals with numerators and denominators
+bounded by $8R+1$ and the number of cuts.

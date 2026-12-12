@@ -1,0 +1,586 @@
+\providecommand{\Bin}{\operatorname{Bin}}
+\providecommand{\Wrow}[1]{\mathsf W_{#1}}
+\providecommand{\Srow}[1]{\mathsf S_{#1}}
+
+\section{Certified progress of the recursive search}\label{pr:sec}
+
+We now prove that the recursion of Section~\ref{sec:common} returns a price satisfying every consistent hypothesis, once its runs are certified by finitely many inequalities. Here a root trial means one invocation of the full recursion from its first level. The argument follows the price change of a failing call across levels: a failing call must have failing children, and the analysis charges the failure to the logarithm of the wealth of true experts. Section~\ref{ex:sec} supplies the experts, the gain rule and the posting rule; this section uses only Lemma~\ref{ex:true-gain}, the floors of the update factors, and the wealth bounds of Lemmas~\ref{ex:wealth} and~\ref{ex:restart}.
+
+Throughout we fix the price problem of Section~\ref{sec:common} with $N\ge2$, the slot set $\Slots$ and demand bound $R$. A hypothesis has a support $S\subseteq\Slots$ and demands $a_s$; its surplus is $d_s(y)=a_s-y_s$ and we write
+\[
+ D(y):=\max_{s\in S}d_s(y)
+\]
+for its maximum surplus. A price $y$ \emph{fails} a nonnegative threshold $t$ if $D(y)>t$. The signed unit vector of a slot is $\mathbf e_s$, so that $y_s=\mathbf e_s^\top y$, and the outside option $\bot$ has $\mathbf e_\bot=0$, as in Section~\ref{ex:sec}.
+
+The section has three parts. The first describes the returns of a call: besides the coordinatewise median of the earlier sections, a call may return a list of quantiles. Labels are attached to such prices as an infinitesimal second coordinate (Definition~\ref{pr:oriented}). The second part fixes the analysis of one call and states a general charge test (Lemma~\ref{pr:charge-test}). Its hypotheses are finitely many inequalities between constants, which we verify by computer, in exact arithmetic, for each row (Section~\ref{pr:verify}). The third part joins runs of different rows, proves the terminal case at the leaves, and concludes over the root trials (Theorem~\ref{pr:schedule}).
+
+\subsection{Runs, list returns and oriented prices}\label{pr:runs}
+
+At each ordinary level, the algorithm prices a market of descriptors of a fixed arity $q$, makes an odd number $r$ of probes, and combines the child prices. A probe posts a grid price $Y$ by Lemma~\ref{ex:posting}, calls the child, forms feedback from the child's return, and updates the local class. A \emph{run} is a maximal sequence of consecutive ordinary levels with identical parameters. The parameters of a run form a \emph{row}: its arity, its odd branching number $r$, its rule for combining child prices, its pricing type, its learning rate and its exit fractions, together with the analysis data introduced in Section~\ref{pr:analysis}. A schedule is a list of rows of nonincreasing arity, each with a depth; consecutive rows may have equal arity. We use the following row types.
+\begin{itemize}
+\item $\Wrow q$, $2\le q\le5$: winner pricing (Definition~\ref{ex:winner-gain}) and the coordinatewise median of the child prices.
+\item $\Wrow 6^{\rm list}$: winner pricing at arity six, returning a list of quantiles.
+\item $\Wrow 6^{\rm ord}$: winner pricing at arity six, returning $n_{\rm ord}=11$ ordered quantile vectors. This row is used for linear programming only.
+\item $\Srow q$: signed-rank pricing (Definition~\ref{sg:rule}) at arity $q$, returning a median or a list of quantiles.
+\end{itemize}
+A run of the last row ends at leaves. A leaf returns the coordinatewise weighted median of the ordinary ancestral posted prices, with weight $\log B$ at each level, where $B>1$ is a parameter of the row of that level. Comparisons of sums of these weights reduce to comparisons of products of rational numbers. If the last row returns lists or ordered prices, the leaf orients its price by labels and repeats it $J$ or eleven times. Consecutive runs are joined by the two frames of Section~\ref{pr:join}.
+
+\paragraph{Oriented prices.} A probe that receives several child prices needs a sign for every coordinate of every child price, also where the child price equals the posted one. The label returned by the oracle at a price breaks such a tie. We attach it to the price as a second coordinate.
+
+\begin{definition}[Oriented prices and lists]\label{pr:oriented}
+An \emph{oriented price} is a vector $X=((x_i,z_i))_{i\le N}$ of pairs with $x_i\in\Q$ and $z_i\in\{-1,1\}$. Pairs are compared lexicographically. For a slot $s=(i,\sigma)$ put $X_s:=(\sigma x_i,\sigma z_i)$, and compare a scalar $c$ with pairs as the pair $(c,0)$. A price $x$ is \emph{oriented} by attaching the labels $z$ queried at $x$. An \emph{oriented list} is a finite sequence $X^1,\ldots,X^J$ of oriented prices with positive member weights $\omega_1,\ldots,\omega_J$ of sum one; unless stated otherwise the weights are uniform. For a hypothesis and a real $t$, the \emph{failure fraction} of the list is
+\[
+ p_X(t):=\max_{s\in S}\ \sum_{m:\ a_s-X^m_s>(t,0)}\omega_m ,
+\]
+where $a_s-X^m_s$ denotes the pair $(a_s-\sigma x^m_i,-\sigma z^m_i)$. The \emph{feedback} of the list at a posted price $Y$ is the vector $f\in[-1,1]^N$ with
+\[
+ f_i:=\sum_{m=1}^J\omega_m\sgn\bigl(X^m_i-(Y_i,0)\bigr),\qquad 1\le i\le N.
+\]
+\end{definition}
+
+The function $p_X$ is nonincreasing. It is a maximum of marginal fractions: it does not require a member that fails in every coordinate, and the slot attaining the maximum may differ between thresholds. No pair equals $(Y_i,0)$, so every sign in the feedback is $\pm1$. For a slot $s=(i,\sigma)$ we have $f_s:=\mathbf e_s^\top f=\sum_m\omega_m\sgn(X^m_s-(Y_s,0))$, because multiplying both entries by $-1$ reverses the lexicographic order. For a single price $x$ oriented by its labels, the feedback is exactly the rule~\eqref{eq:common-feedback}: the sign of $x_i-Y_i$ when it is nonzero and the label otherwise. Median rows use this rule. In particular, if a slot $s$ has $x_s=Y_s$ and maximizes the surplus at $x$ with nonnegative maximum, consistency labels it positive and its feedback is $+1$.
+
+\paragraph{Returns.} Each row combines the child returns in one of three ways.
+\begin{enumerate}[label=(\roman*)]
+\item \emph{Median.} Each child returns a price. The call returns the coordinatewise median of its $r$ child prices. A probe orients the child price by querying labels there.
+\item \emph{List} with odd length $J$ and trimming $\alpha\in(0,\frac12)$. Each child returns an oriented list of length $J$ with uniform weights. The call pools the $rJ$ members and returns, in each coordinate separately, the order statistics of rank $\lceil rJ u_m\rceil$ of the pooled pairs, where
+\begin{equation}\label{pr:ranks}
+ u_m:=\alpha+(1-2\alpha)\frac{m-\frac12}{J},\qquad 1\le m\le J .
+\end{equation}
+The ranks lie in $[1,rJ]$, and the members are nondecreasing in every coordinate.
+\item \emph{Ordered} with $n_{\rm ord}=11$ members. Each child returns eleven prices $x^1\le\cdots\le x^{11}$, ordered coordinatewise, and the probe queries labels at each of them. The member weights are $W_l-W_{l-1}$ for fixed rationals $0=W_0<W_1<\cdots<W_{11}=1$ with $W_{11-l}=1-W_l$. The call returns, for $1\le l\le11$ and in each coordinate, the order statistic of rank $\lceil r\tau_l\rceil$ among the $r$ child middle prices $x^6$, for fixed rationals $0<\tau_1<\cdots<\tau_{11}<1$ with $\tau_{12-l}=1-\tau_l$.
+\end{enumerate}
+Whenever a single price is needed from a list, the algorithm uses its \emph{middle member}, of index $(J+1)/2$ or $6$. In particular a root trial returns the middle member of its root call, and a probe of a median row whose child returns a list uses the middle member. The coordinatewise median of $r$ prices is the list rule with $J=1$ applied to scalars, since $\lceil r/2\rceil=(r+1)/2$.
+
+The next lemma collects the facts about these returns that the analysis uses. Part (a) is where label consistency enters. Parts (c) and (d) replace the median assertion of Lemma~\ref{lem:common-feedback}, and part (f) replaces its first assertion.
+
+\begin{lemma}[Oriented lists]\label{pr:oriented-lists}
+Fix a hypothesis and a threshold $t\ge0$, and assume all labels are consistent with the hypothesis.
+\begin{enumerate}[label=(\alph*)]
+\item For a price $x$ oriented by its labels, $p_X(t)=1$ if $D(x)>t$ and $p_X(t)=0$ otherwise.
+\item If the middle member of an oriented list $X$ with uniform weights, odd length $J$ and members nondecreasing in every coordinate fails $t$ as a scalar price, then $p_X(t)\ge(J+1)/(2J)>\frac12$.
+\item If a list call returns $X$ from child lists $X^{(1)},\ldots,X^{(r)}$ and $p_X(t)>0$, then
+\[
+ \frac1r\sum_{k=1}^rp_{X^{(k)}}(t)\ \ge\ \alpha+(1-2\alpha)\Bigl(p_X(t)-\frac1{2J}\Bigr).
+\]
+\item If a median call returns $x$, oriented by its labels, and $D(x)>t$, then at least $(r+1)/2$ of the oriented child prices have failure fraction one at $t$. Hence (c) holds with $J=1$ and $\alpha=\frac12$.
+\item The feedback of every oriented list lies in $[-1,1]^N$.
+\item If a list $X$ has $p_X(t')=0$ for some $t'\ge0$, then every slot $s\in S$ with $d_s(Y)\ge t'$ has feedback $f_s=1$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (a), $a_s-X_s>(t,0)$ holds exactly when $d_s(x)>t$, or $d_s(x)=t$ and $\sigma z_i=-1$. If $D(x)>t$, a maximizing slot gives the first case. If $D(x)\le t$ and $d_s(x)=t$, then $s$ maximizes the surplus at $x$ and the maximum $t$ is nonnegative, so consistency gives $\sigma z_i=+1$ and $s$ does not fail. Thus every slot satisfies $a_s-X_s<(t,0)$.
+
+For (b), suppose the middle member $X^{(J+1)/2}$ has a slot $s=(i,\sigma)$ with $d_s(x^{(J+1)/2})>t$. If $\sigma=1$, every member $m\le(J+1)/2$ has $X^m_i\le X^{(J+1)/2}_i$ and hence $a_s-X^m_s>(t,0)$. If $\sigma=-1$, the same holds for every $m\ge(J+1)/2$. Either way $(J+1)/2$ members fail at $s$.
+
+For (c), let $s=(i,\sigma)$ attain $p_X(t)=n/J$ with $n\ge1$. Write $P_{(1)}\le\cdots\le P_{(rJ)}$ for the pooled pairs in coordinate $i$, so that $X^m_i=P_{(\lceil rJu_m\rceil)}$. Suppose $\sigma=1$. A pair $P$ fails at $s$ exactly when $P<(a_s-t,0)$. The failing members therefore form an initial segment $1,\ldots,n$. Member $n$ fails, so every pooled pair of rank at most $\lceil rJu_n\rceil$ fails at $s$, and the pooled fraction failing at $s$ is at least $u_n$. Suppose $\sigma=-1$. A pair $P$ fails at $s$ exactly when $P>(t-a_s,0)$, and the failing members form a final segment $J-n+1,\ldots,J$. Member $J-n+1$ fails, so every pooled pair of rank at least $k=\lceil rJu_{J-n+1}\rceil$ fails. Their number $rJ-k+1$ exceeds $rJ(1-u_{J-n+1})=rJu_n$, by~\eqref{pr:ranks}. In both cases at least a fraction $u_n=\alpha+(1-2\alpha)(p_X(t)-1/(2J))$ of the pool fails at $s$. The pooled fraction failing at $s$ is the average over the children of their fractions failing at $s$, and each of these is at most the child's failure fraction.
+
+For (d), a slot with $d_s(x)>t$ has $\sigma x_i$ strictly below $a_s-t$. Since an odd median commutes with the sign change, at least $(r+1)/2$ child prices $x^{(k)}$ satisfy $d_s(x^{(k)})>t$. By (a) their oriented versions have failure fraction one, so the average of the child fractions is at least $\frac12$. Part (e) holds since the weights sum to one. For (f), let $m$ be a member and $s\in S$ with $d_s(Y)\ge t'$. Then $a_s-X^m_s\le(t',0)$, and equality is impossible because the second entries differ, so $X^m_s>(a_s-t',0)\ge(Y_s,0)$. Every sign in $f_s$ is therefore $+1$.
+\end{proof}
+
+\subsection{The analysis of one call}\label{pr:analysis}
+
+The distributions on slots, the thresholds and the reference measures in this subsection are not algorithmic state, as in Section~\ref{sec:common}. They are chosen separately for each consistent hypothesis after the execution has been fixed.
+
+\paragraph{Analysis data.} Fix a consistent hypothesis. Each call carries \emph{analysis data}: a probability law $\mu$ on $S$, a threshold $t\ge0$ with its threshold description, and a state $i$ of its row. At the root $\mu$ is uniform on $S$, $t=0$ with zero threshold description, and $i=0$. At a probe with posted price $Y$, sort the unit slot mass $\mu$ by decreasing surplus $d_s(Y)$ (fix ties). Split the unit interval into the corresponding slot intervals, and write $d_Y(w)$ for the surplus of the slot whose interval contains the rank $w\in(0,1]$. A rank at the common endpoint of two intervals belongs to the preceding slot.
+
+A row has finitely many states $0\le i\le K$ with scales $1=g_0\le g_i$. For winner rows $g_i=G^i$ for a ratio $G>1$. The row has parameters $B>1$, $\kappa\in(0,1)$ and $\rho\in(0,1)$, and we put
+\[
+ Z=1+(B-1)\kappa,\qquad \beta=B/Z,\qquad x_0=\rho/\beta,\qquad A_*=\sqrt B/Z .
+\]
+Here $\kappa$ is the initial rank cutoff, $\beta$ is the boost in state zero, $x_0$ bounds the transfer multiplier, and $A_*$ is the expansion of one level. In state $i$ the ranks in $(0,h_i]$ are partitioned into finitely many \emph{cells}; for winner rows $h_i=(ZG^i-1)/(B-1)$ and the cells are $m_c$ equal intervals. Each cell $(u,W]$ carries a child state $j$, a multiplier $\lambda>0$ and a rank density cap $f>0$. Put $b'=\beta g_j/g_i$. The row requires
+\begin{equation}\label{pr:admissible}
+ b'>1,\qquad b'[1+(B-1)W]\le B .
+\end{equation}
+The top cell has $W=h_i$, so~\eqref{pr:admissible} and $b'>1$ give $1+(B-1)h_i<B$, that is $h_i<1$. Thus $(0,h_i]$ is an interval of ranks; the certificates verify this as part of~\eqref{pr:admissible}.
+For rank $0<w\le W$ in this cell multiply the top mass $w$ by $b'$ and the remaining mass by $(1-b'w)/(1-w)$. Condition~\eqref{pr:admissible} puts this second multiplier in $[b'/B,1]$, since it decreases in $w$ and equals $b'/B$ at $w=W$ when~\eqref{pr:admissible} is an equality. Aggregating split slots gives the child law $\mu'$. Signed rows with boosted-count rates use the strict variant, and signed rows with labelled copies use the full boost above (Section~\ref{sg:sec-rows}). In the strict variant only slots with surplus strictly above the child threshold receive $b'$, and the remaining mass $1-a$ of the slots is multiplied by $(1-b'a)/(1-a)\in[b'/B,1]$, where $a\le w$ is the boosted mass. Pass the larger of the incoming threshold and the surplus at rank $w$,
+\[
+ t'=\max(t,d_Y(w)),
+\]
+to the child, in state $j$. A strict increase gives a new pivot at the slot containing $w$, born at this level. Endpoints of rank intervals have measure zero. The child invocation is the same for all ranks; the rank only selects analysis data for it.
+
+\paragraph{Tuple laws.} The local reference of a call is a measure on true experts of the local class (Definition~\ref{ex:true}), obtained from a law on tuples of slots. At the first level of a run the tuple is a product of $q$ independent draws from $\mu$. A transfer may use a law of smaller density, which still hits large sets of slots.
+
+\begin{lemma}[Tuple laws of a transfer]\label{pr:tuple}
+Let $b'>1$, $0<w\le W<1$ and $b'W<1$, let $\mu'$ be obtained from $\mu$ at rank $w$ as above, and let $X\sim\Bin(q,W)$. Put
+\[
+ C:=\max_{0\le k<q}\frac{qb'W-k}{\EE(X-k)_+} .
+\]
+There are laws on $q$-tuples of slots with density at most $(b')^q$, respectively at most $C$, with respect to $\mu^{\otimes q}$, such that each hits every set of slots of $\mu'$-mass $z$ with probability at least $H_q(z):=1-(1-z)^q$.
+\end{lemma}
+
+\begin{proof}
+The first law is $\mu'^{\otimes q}$. Its density is a product of $q$ slot multipliers, each at most $b'$, and it misses a set of $\mu'$-mass $z$ with probability exactly $(1-z)^q$.
+
+For the second law, represent $\mu^{\otimes q}$ by $q$ independent uniform ranks. The number of ranks in $(0,W]$ is $X$. Fill counts from $q$ downwards: put $v_q=\min(C,1/\Pr(X=q))$ and, for $k<q$, $v_k=\min(C,(1-\sum_{l>k}v_l\Pr(X=l))/\Pr(X=k))_+$. Since $C\ge qb'W/\EE X=b'>1$, the total $\sum_kv_k\Pr(X=k)$ reaches one. Let $Y$ have $\Pr(Y=k)=v_k\Pr(X=k)$. If the filling is complete above $k_0$ and partial at $k_0$, then $\EE Y=k_0+C\,\EE(X-k_0)_+$. The function $k\mapsto k+C\,\EE(X-k)_+$ is convex with slope $1-C\Pr(X>k)$, so this value is its minimum over $k$. By the definition of $C$ the minimum is at least $qb'W$, with equality at the maximizing index of $C$; the index $k=q$ gives $q>qb'W$. Thus $\EE Y=qb'W$.
+
+We claim that $Y$ lies below $X'\sim\Bin(q,b'W)$ in convex order. The ratio $\Pr(X=k)/\Pr(X'=k)=(1/b')^k((1-W)/(1-b'W))^{q-k}$ decreases in $k$. Hence $\Pr(Y=k)-\Pr(X'=k)$ is nonpositive below $k_0$, and from $k_0$ on it is first nonnegative and then nonpositive; the value at $k_0$ can only shorten the nonnegative block. There are therefore integers $k_1\le k_2$ such that the difference is nonnegative exactly on $[k_1,k_2]$. For a convex function $\phi$ let $\ell$ be the affine function agreeing with $\phi$ at $k_1-\frac12$ and $k_2+\frac12$. Then $\phi-\ell\le0$ on $[k_1,k_2]$ and $\phi-\ell\ge0$ at the other integers. Since $Y$ and $X'$ have equal mass and mean,
+\[
+ \EE\phi(Y)-\EE\phi(X')=\sum_k\bigl(\Pr(Y=k)-\Pr(X'=k)\bigr)\bigl(\phi(k)-\ell(k)\bigr)\le0 .
+\]
+
+Now thin: keep each of the $Y$ counted positions independently with probability $w/W$, obtaining a count $Y'$. Place $Y'$ positions uniformly in $(0,w]$ and the other $q-Y'$ positions according to $\mu$ conditioned on $(w,1]$, in a uniformly random order, and map ranks to slots. Under $\mu^{\otimes q}$ the same experiment with $X$ in place of $Y$ gives exactly $\mu^{\otimes q}$, with count $\Bin(q,w)$. Since $\Pr(Y=k)\le C\Pr(X=k)$ for every $k$, the thinned counts satisfy the same inequality, and the conditional laws given the count agree. So the density is at most $C$. Thinning preserves convex order: for convex $\phi$ the function $k\mapsto\EE\phi(\Bin(k,w/W))$ is convex, since its increments $\EE[\phi(S_k+\xi)-\phi(S_k)]$, with $\xi$ an independent Bernoulli variable, increase with $k$. Hence $Y'$ lies below $\Bin(q,b'w)$ in convex order.
+
+Let $A$ be a set of slots, split at $w$ into masses $\mu(A_1)$ in $(0,w]$ and $\mu(A_2)$ in $(w,1]$, so that $z=\mu'(A)=b'\mu(A_1)+\frac{1-b'w}{1-w}\mu(A_2)$. Given $Y'=k$, the tuple misses $A$ with probability $\pi_1^k\pi_2^{q-k}$, where $\pi_1=1-\mu(A_1)/w$ and $\pi_2=1-\mu(A_2)/(1-w)$. This is convex in $k$. By the convex order the miss probability is at most $\EE\pi_1^{K}\pi_2^{q-K}$ with $K\sim\Bin(q,b'w)$, which equals $(b'w\pi_1+(1-b'w)\pi_2)^q=(1-z)^q$.
+\end{proof}
+
+The second law matters for large $q$ and small $W$: then $C$ is much smaller than $(b')^q$ (for $qb'W<1$ it equals $b'$), and a smaller density bound gives a larger multiplier below. A winner row uses, in a cell, the law with the smaller certified density bound $D'\in\{(b')^q,C\}$, and its cell multiplier is
+\begin{equation}\label{pr:lambda}
+ \lambda=\min\Bigl(\frac{x_0}{(b')^q},\ \frac{o\,x_0}{M_jD'}\Bigr),
+\end{equation}
+where $M_j$ is the local mass in state $j$ and $o>0$ is a row parameter. It sets the scale of the deep part of the references, which Section~\ref{pr:rows} calls the reserve.
+
+\paragraph{Scores and references.} At a call, a class activated $\ell$ levels below it within the current run is at \emph{offset} $\ell$; the local class has offset zero. The return of a class at offset $\ell$ is $1-s_\ell+s_\ell P$, where $P$ is the product of its local factors (offset zero) or of the returns of the children (offset $\ell\ge1$), and $s_\ell\in(0,1)$ is the exit fraction of the row at offset $\ell$. Winner rows specify $s_0,s_1,s_2,s_3$ and use $s_\ell=s_\infty$ for $\ell\ge4$. Classes activated in later runs use the far fraction $s_\infty$ of the current row. Consequently the return of a class at offset $\ell$ to each of its true experts is at least $e^{-\mathcal L_\ell}$, where
+\[
+ \mathcal L_0=-\log(1-s_0),\qquad
+ \mathcal L_\ell=-\log\bigl(1-s_\ell+s_\ell e^{-r\mathcal L_{\ell-1}}\bigr)\ (1\le\ell\le5),\qquad
+ \mathcal L_\ell=-\log(1-s_\infty)\ (\ell\ge6),
+\]
+since each local factor of a true expert is positive and each of the $r$ child returns is at least $e^{-\mathcal L_{\ell-1}}$. References are carried by true experts (see below), so the floors are needed only for them; the factor zero of the live-box discards of Section~\ref{hs:section} never touches a true expert. The offset $\ell$ is charged with the floor $\mathcal L_{\ell-1}$ of the children, so offsets $\ell\le6$ are charged with the recursive floors $\mathcal L_0,\ldots,\mathcal L_5$, and offsets $\ell\ge7$ with the single-exit floor $-\log(1-s_\infty)$. Put $\bar{\mathcal L}:=\max_\ell[-\log(1-s_\ell)]$, the largest single-exit floor; every return to a true expert is at least $e^{-\bar{\mathcal L}}$.
+
+A \emph{reference} of a call is a finite nonnegative measure on true experts of the classes active at the call, with the local part at offset zero and the deep part at offsets $\ell\ge1$. The \emph{score} of the call on a reference is the integral of the logarithm of the returns of the call. The \emph{nominal} reference $\mathcal V$ of a call is determined by its incoming analysis data before any probe. The \emph{executed} reference $\mathcal V^{\rm ex}\le\mathcal V$ may also depend on the probe outcomes, and has the same local part. By the floors, for every call
+\begin{equation}\label{pr:common-ref}
+ \int\log(\text{returns})\,d\mathcal V\ \ge\ \int\log(\text{returns})\,d\mathcal V^{\rm ex}-\mathcal V(\text{all})\bar{\mathcal L},
+ \qquad
+ \int\log(\text{returns})\,d\mathcal V\ \ge\ -\mathcal V(\text{all})\bar{\mathcal L}.
+\end{equation}
+
+\paragraph{Modified returns.} The implementation may change returns: Lemma~\ref{ex:restart} discounts some exits, and the histories of linear programming omit returns of classes with negligible reference mass. A \emph{modification} at a call replaces the return $R=1-s_\ell+s_\ell P$ of a class, computed from the factors actually received, by some value $R'$ that is still at least the floor $e^{-\mathcal L_\ell}$ of that offset. The \emph{deficit} of the call on a reference is the integral of $(\log R-\log R')_+$. A discount $1-s_\ell+s_\ell P/\Gamma$ at offset $\ell\ge6$ keeps the floor, and by Lemma~\ref{ex:restart}(b) its deficit is at most the reference mass of the class times $\log\Gamma$. An omitted return $R'=1$ keeps every floor. So does a widening (Lemma~\ref{hs:widening}): conservative values are again return expressions with positive event factors and the same exits, so the recursion that defines the floors applies to them unchanged. In the deficit, $R$ is computed from the children's returns as they stood when the induction was applied to the children. A later widening at an ancestor $v$, which also lowers these returns, is charged entirely to the deficit of $v$; Lemma~\ref{hs:conservative}(c) bounds the drop of the whole return expression at $v$, and the reference at $v$ has mass at most the public cap $U_v$ of Lemma~\ref{pr:concat}(d).
+
+The following lemma is the bookkeeping of a call. It allows us to add local log gains and transferred child scores, at a fixed price per call. Write $n_i$ for the normalization allowance of a probe in state $i$; for winner rows $n_i=M_i\log(1+\eta\varepsilon_*)$. The \emph{local log numerator} of a probe is $\int\log\Phi\,d\sigma+n_i$, where $\Phi$ is the product of the local factors applied at the probe and $\sigma$ is the local reference. For a winner row with local mass exactly $M_i$ it equals $\int\log(1+\eta g_e)\,d\sigma(e)$.
+
+\begin{lemma}[Accounting of a call]\label{pr:accounting}
+Consider a call with local reference $\sigma$ of mass at most $M$, and executed deep reference with mass at most $a_\ell$ at offset $\ell\ge1$, where the classes at offset $\ell$ have exit fraction $s_\ell$ and floor $\mathcal L_{\ell-1}$ at the children. On probe $k$ let $\Lambda_k$ be the local log numerator, and let $\pi_k$ be a subprobability on ranks. For each rank $w$ let $\mathcal V_{k,w}$ be the nominal reference of the child in the analysis data of rank $w$, and $\mathrm{Sc}_{k,w}$ its score on an executed reference $\mathcal V^{\rm ex}_{k,w}\le\mathcal V_{k,w}$. Suppose that $\mathcal V_{k,w}$ and $\mathcal V^{\rm ex}_{k,w}$ depend measurably on $w$, and that the deep part of the executed reference dominates $\int\lambda(w)\mathcal V_{k,w}\,d\pi_k(w)$ for every $k$, with offsets increased by one. Then the score of the call is at least
+\[
+ \sum_{k=1}^r\Bigl(\Lambda_k+\int\lambda(w)\,\mathrm{Sc}_{k,w}\,d\pi_k(w)\Bigr)-K-\text{deficit},
+ \qquad
+ K:=rn+M\log\frac1{s_0}+\sum_{\ell\ge1}a_\ell\Bigl(r\mathcal L_{\ell-1}+\log\frac1{s_\ell}\Bigr),
+\]
+where $n\ge n_i$ is the normalization allowance per probe and the deficit is taken on the executed reference.
+\end{lemma}
+
+\begin{proof}
+First ignore modifications. For the local class, $1-s_0+s_0P\ge s_0P$, so its log return is at least $\log s_0+\sum_k\log\Phi_k$. Integrating against $\sigma$ gives at least $\sum_k\Lambda_k-rn-M\log(1/s_0)$. For a class at offset $\ell\ge1$, $\log(1-s_\ell+s_\ell P)\ge\log s_\ell+\sum_k\log R_k$, where $R_k$ is the return of the $k$th child. Write $\log R_k=(\log R_k+\mathcal L_{\ell-1})-\mathcal L_{\ell-1}$. The bracket is nonnegative by the floor, so its integral against the executed deep reference is at least its integral against $\int\lambda\mathcal V_{k,w}\,d\pi_k$, which in turn is at least $\int\lambda(w)\int(\log R_k+\mathcal L_{\ell-1})\,d\mathcal V^{\rm ex}_{k,w}\,d\pi_k(w)$, because $\mathcal V^{\rm ex}_{k,w}\le\mathcal V_{k,w}$. Dropping the nonnegative shift on the right and summing over the offsets of the child gives $\int\lambda\,\mathrm{Sc}_{k,w}\,d\pi_k$. Removing the shift on the left costs at most $ra_\ell\mathcal L_{\ell-1}$, and the exit costs $a_\ell\log(1/s_\ell)$. A modification lowers the logarithm of a return by at most $(\log R-\log R')_+$; it does not affect the shifted domination, since the floors still hold.
+\end{proof}
+
+The references used below depend measurably on the rank. The layout uses a fixed order among equal surpluses, so the child state, threshold and pivot are constant on the finitely many pieces of $(0,1]$ cut out by the cells and the slot intervals, and the child slot masses and mark probabilities are rational functions of $w$ on each piece. Every subprobability $\pi_k$ chosen below maximizes the integral of a step function of $w$ under density caps; we take the canonical maximizer that fills the steps of positive value at the cap in decreasing order of value, ties broken by position, with constant density on the last, partly filled step. These choices use finitely many comparisons and arithmetic operations on the incoming data. By induction on the height, the lifted densities, their finite maxima, their projections (integrals depending on parameters) and atomwise minima are Borel functions of $w$ and the incoming data.
+
+\paragraph{Certified rows.} The induction proves for every call a lower bound on its executed score, called its \emph{target}, whenever its return fails. For a median row the target in state $i$ is a constant $c_i$, claimed when the returned price fails. For a list row the target is
+\begin{equation}\label{pr:target}
+ T_i(p):=\gamma_i\bigl(\alpha+(1-2\alpha)p\bigr)-P_i ,
+\end{equation}
+claimed when the returned list has failure fraction $p>0$; here $\gamma_i,P_i$ are constants of the row. For the ordered row the target is $c_{i,k}$, claimed when the return has grade $k\ge1$ (Lemma~\ref{pr:ordered-row}). We write $T_i^{\rm mid}$ for the least target implied by failure of the middle member, namely $c_i$, $T_i((J+1)/(2J))\ge\gamma_i/2-P_i$, or $c_{i,6}$, and $T_i^{\max}$ for the largest target in state $i$.
+
+\begin{definition}[Certified row]\label{pr:row}
+A row with arity $q$, odd branching $r$, return rule, pricing type, exit fractions, parameters $B,\kappa,\rho$, states, cells, local masses $M_i$ and targets is \emph{certified} with nominal masses $U_i$, margin $\upsilon>0$, rate $\varpi$ and slope $\hat\varpi$ if the following hold.
+\begin{enumerate}[label=(R\arabic*)]
+\item \emph{Transitions.} Every cell satisfies~\eqref{pr:admissible}. Every slot multiplier at a transferred rank lies in $[b'/B,b']$, and every slot with surplus at $Y$ strictly above the child threshold receives $b'$. Every cell multiplier satisfies $\lambda\le x_0/(b')^q$, and every density cap is at most a constant $f_{\max}$ of the row.
+\item \emph{References.} For each call in state $i$ there are a nominal reference $\mathcal V$ and an executed reference $\mathcal V^{\rm ex}\le\mathcal V$ with local part of mass at most $M_i$, such that $\mathcal V(\text{all})\le U_i$, the nominal mass at offset $\ell$ is at most $C_0(1+\ell)\rho^\ell$ for a constant $C_0$, and every nominal deep component, as well as the local part of a call in state zero with a product tuple law (with all marks zero for signed rows), is a constant multiple of a product of at most $q+1$ independent draws from the incoming law (tuple slots and possibly an unborn pivot), together with fixed threshold data and copy indices (the indices of the labelled copies of signed classes, Section~\ref{ex:sec}; they are unrelated to oracle labels). For every probe and every subprobability $\pi$ on ranks with density at most $f$ on each cell, the deep part of $\mathcal V$ dominates $\int\lambda(w)\mathcal V_w\,d\pi(w)$, where $\mathcal V_w$ is the nominal reference of the child in state $j$ with the analysis data of rank $w$; the deep part of $\mathcal V^{\rm ex}$, which may be chosen after the probe outcomes are known, dominates this measure for the subprobability $\pi$ used on that probe by the analysis.
+\item \emph{Induction.} Consider a call in state $i$ whose probes meet the pricing hypothesis of the row: posting by Lemma~\ref{ex:posting} and a gain rule of winner type for winner rows, or Definition~\ref{sg:signed-contract} for signed rows. Suppose that every child of the call, in every analysis data obtained by a transfer at which the child's return fails, has executed score at least its target. Suppose finally that the executed reference of the call may contain further deep components, which dominate the corresponding components of the children as in (R2), and let $\xi_{\rm def}$ be the deficit of the call plus the mass of the further components times $r\bar{\mathcal L}+\log(1/s_\infty)$. If $\xi_{\rm def}\le\upsilon$, the executed score is at least the target whenever the return fails. This must remain true when the deep parts of the nominal and executed references are replaced by smaller measures that still dominate the transfers of (R2); and the coefficients of the nominal components in (R2) depend only on the row, the state and the incoming data, not on the demands.
+\item \emph{Entry gap.} $T_0^{\rm mid}>2U_0\bar{\mathcal L}+\upsilon$.
+\item \emph{Rates.} $\varpi<\log A_*/\log r$ and $\hat\varpi<\log(\beta^{q+1}/\rho)/\log r$.
+\end{enumerate}
+\end{definition}
+
+Condition (R3) is not an assumption of the analysis. It is the statement to be proved for each row, in a form that takes the children's targets as given; Lemmas~\ref{pr:charge-test}, \ref{pr:charge-median} and~\ref{pr:ordered-row}, and Lemma~\ref{sg:median-induction} for the signed median rows, derive it from finitely many numerical inequalities, and Theorem~\ref{pr:schedule} assembles these statements by induction on the height of a call. The rate measures expansion against branching: $r^{k\varpi}\le A_*^k$ for a run of depth $k$. The slope does the same for the absolute mass bound of Lemma~\ref{pr:concat}, and is used only for the histories of linear programming. The constants in (R1)--(R5) are fixed by the row and do not depend on $N$, $R$ or the input.
+
+\subsection{Coupled signs and a general charge test}\label{pr:charge}
+
+We now give the argument behind (R3) for list and median rows, in a form that separates the market from the transfer. Fix a probe with posted price $Y$ in a call with threshold $t$ and law $\mu$, and let $X$ be the child's oriented return with failure fraction function $p(\cdot)=p_X(\cdot)$. Put $p:=p(t)$ and $z_t:=\mu\{s:d_s(Y)>t\}$.
+
+\begin{lemma}[Coupled signs]\label{pr:coupling}
+Let $U'$ be uniform on $(0,1)$. For $s\in S$ put $\pi_s:=\sum_{m:\,X^m_s<(Y_s,0)}\omega_m$, and define the auxiliary sign $\varsigma_s:=-1$ if $U'\le\pi_s$ and $\varsigma_s:=+1$ otherwise.
+\begin{enumerate}[label=(\alph*)]
+\item $\EE\varsigma_s=f_s$ for every $s\in S$.
+\item If $d_s(Y)\ge t$, then $\pi_s\le p(d_s(Y))$. Hence on $\{U'>p\}$ every slot with $d_s(Y)\ge t$ has $\varsigma_s=+1$.
+\item On $\{U'\le p\}$ let $\zeta$ be the $\mu$-mass of the slots with $d_s(Y)>t$ and $p(d_s(Y))<U'$. These slots form an initial segment of the surplus order, consisting of whole classes of equal surplus, and all have $\varsigma_s=+1$. If $p>0$, then for all but finitely many $w\in(0,1]$
+\[
+ Q(w):=\Pr(\zeta<w\mid U'\le p)=\frac{p(\max(t,d_Y(w)))}{p} .
+\]
+The function $Q$ is nondecreasing, equals one for $w>z_t$, and $p\,Q(w)$ is the failure fraction of $X$ at the child threshold $t'=\max(t,d_Y(w))$ of rank $w$.
+\item For every true expert of a winner-type class,
+$\log(1+\eta g_e)\ge\EE\log\bigl(1+\eta\min_{o}\varsigma_o\bigr)$, where the minimum is over the options $o$ maximizing utility at $Y$ and $\varsigma_\bot:=0$. For every function $G$ affine on the slot cube $[-1,1]^S$ with $1+\eta G>0$ there, $\log(1+\eta G((f_s)_{s\in S}))\ge\EE\log(1+\eta G(\varsigma))$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) $\Pr(\varsigma_s=-1)=\pi_s$ and $f_s=(1-\pi_s)-\pi_s$. (b) $X^m_s<(Y_s,0)$ holds exactly when $a_s-X^m_s>(d_s(Y),0)$, so $\pi_s$ is at most the fraction of members failing at $s$ at threshold $d_s(Y)$. Since $p$ is nonincreasing, $\pi_s\le p(d_s(Y))\le p(t)=p<U'$ on $\{U'>p\}$. (c) Since $p$ is nonincreasing, $\{v:p(v)<U'\}$ is an up-set of the real line, so the slots described form an initial segment of the order by decreasing surplus that never splits a class of equal surplus. By (b) these slots have $\pi_s\le p(d_s(Y))<U'$. A rank $w$ in the interior of a slot interval lies outside the segment, that is $\zeta<w$, exactly when $d_Y(w)\le t$ or $p(d_Y(w))\ge U'$. Conditionally on $U'\le p$, the first case has probability one and the second has probability $p(d_Y(w))/p$, because $p(d_Y(w))\le p$ when $d_Y(w)>t$. Both cases are covered by the displayed formula. Monotonicity follows since $d_Y$ and $p$ are nonincreasing, and for $w>z_t$ we have $d_Y(w)\le t$. (d) By Lemma~\ref{ex:true-gain}, $g_e\ge\min_of_o=\min_o\EE\varsigma_o\ge\EE\min_o\varsigma_o$, and $v\mapsto\log(1+\eta v)$ is increasing and concave. The second statement is Jensen's inequality for the concave function $\log(1+\eta G)$ composed with an affine map, since $\EE\varsigma=(f_s)_{s\in S}$ by (a).
+\end{proof}
+
+The auxiliary signs of the two slots of one coordinate need not be opposite, so $\varsigma$ is in general not a feedback vector; this is why (d) is stated on the slot cube. At a fixed test price, the signed gain~\eqref{sg:true-bid} of a true expert depends on the feedback only through $f_s$ for the slots $s\in S$ of its tuple, so it is the restriction of an affine function on $[-1,1]^S$; winner rows use the first statement of (d) instead. The auxiliary signs are never used by the algorithm; they only average lower bounds on true log numerators. The coupling replaces the nesting of failing members across slots, which holds only when all slots of the hypothesis have one sign.
+
+For a winner row the coupling gives the local profiles directly.
+
+\begin{lemma}[Local profiles of winner rows]\label{pr:winner-profile}
+Suppose the local reference is $M$ times a tuple law that hits every set of slots of $\mu$-mass $z$ with probability at least $H_q(z)$, and the probe meets the pricing hypothesis of a winner row. Put
+\[
+ l(z):=H_q(z)\log(1+\eta)+(1-H_q(z))\log(1-\eta),\qquad S(z):=H_q(z)\log(1+\eta).
+\]
+Then the local log numerator is at least $M\,\EE\mathcal G(U')$, where $\mathcal G(U')\ge l(\zeta)$ on $\{U'\le p\}$ and $\mathcal G(U')\ge S(z_t)$ on $\{U'>p\}$.
+\end{lemma}
+
+\begin{proof}
+Let $\mathcal G(U')$ be the average over the tuple law of $\log(1+\eta\min_o\varsigma_o)$; Lemma~\ref{pr:coupling}(d) gives the first claim. A true expert's utilities at $Y$ are $d_{s_i}(Y)-t$ and zero for $\bot$. On $\{U'\le p\}$, if the tuple contains a slot of the segment of Lemma~\ref{pr:coupling}(c), that slot has utility above zero, so every maximizing option is a tuple slot of surplus at least as large; since the segment is an initial segment, all maximizers lie in it and have $\varsigma=+1$. The minimum is then $1$, and otherwise it is at least $-1$. This gives $\mathcal G\ge l(\zeta)$. On $\{U'>p\}$, a maximizing option is either $\bot$, with $\varsigma_\bot=0$, or a slot of surplus at least $t$, with $\varsigma=+1$; if the tuple meets the set of mass $z_t$, all maximizers are slots of surplus above $t$. This gives $\mathcal G\ge S(z_t)$.
+\end{proof}
+
+\paragraph{The charge test.} The test below applies to a call in state $i$ of a list row. Its hypotheses involve, for each cell $C=(u,W]$ with child state $j=j_C$, multiplier $\lambda_C$ and density cap $f_C$, the quantities
+\[
+ m_C=f_C(W-u),\quad d'_C=M_i\bigl(l_i(W)-l_i(u)\bigr),\quad
+ c'_C=\lambda_CT_j(1),\quad b'_C=\lambda_C(1-2\alpha)\gamma_j .
+\]
+They are the rank capacity of the cell, the loss of local profile across it, the transferred credit at full failure, and the part of that credit proportional to the child's failure fraction. Thus $c'_C-b'_C=\lambda_CT_j(0)$ is the credit at vanishing failure fraction. Put $L_i^*=M_il_i(h_i)$.
+
+\begin{lemma}[Charge test]\label{pr:charge-test}
+Consider a call in state $i$ of a list row with trimming $\alpha$ and length $J$, whose children satisfy their targets~\eqref{pr:target} at every transfer of positive failure fraction. Assume:
+\begin{enumerate}[label=(H\arabic*)]
+\item On every probe the local log numerator is at least $M_i\EE\mathcal G(U')$ for a function $\mathcal G$ with $\mathcal G\ge l_i(\min(\zeta,h_i))$ on $\{U'\le p\}$ and $\mathcal G\ge S_i(z_t)$ on $\{U'>p\}$, where $l_i$ is continuous, nondecreasing and concave on $[0,h_i]$ and $S_i\ge0$ is nondecreasing.
+\item The cells partition $(0,h_i]$, have $b'_C\ge0$, and every transfer by subprobabilities of density at most $f_C$ on each cell $C$ is dominated as in (R2).
+\item \emph{(Dual test.)} At $v=0$ and at $v=c'_C$ for every cell with $c'_C>0$,
+\begin{equation}\label{pr:dual}
+ L_i^*+v-\sum_C\Bigl[d'_C-\min\bigl(m_C,d'_C/b'_C\bigr)(c'_C-v)_+\Bigr]_+\ >\ \gamma_i/r ,
+\end{equation}
+with $d'_C/b'_C=+\infty$ when $b'_C=0$.
+\item \emph{(Cutoff test.)} If $\Xi:=\max_C(b'_C-c'_C)_+>0$, the cells $C=(u_C,W_C]$ with $c'_C>c'_{C'}$ for every cell $C'$ with $b'_{C'}>c'_{C'}$, and with $M_iS_i(u_C)\ge\Xi$, have total capacity $\sum m_C>1$.
+\item \emph{(Expenses.)} $K_i+\gamma_i(1-2\alpha)/(2J)<P_i$, where $K_i$ is the expense of Lemma~\ref{pr:accounting}.
+\end{enumerate}
+Let $\upsilon_i>0$ be the least of the slack in~\eqref{pr:dual} times $r\alpha$ and the slack in (H5). If the call's deficit and further expenses total at most $\upsilon_i$, its executed score is at least $T_i(p_{\rm out})$ whenever its return has failure fraction $p_{\rm out}>0$.
+\end{lemma}
+
+In (H3), $v$ is the dual variable of the constraint that a transfer has mass at most one. The minimum over $v\ge0$ of the left side of~\eqref{pr:dual} bounds from below the local log numerator plus the best transfer, per unit of failure fraction, for the worst step function $Q$, and (H3) asks that this bound exceed the per-probe share $\gamma_i/r$ of the target. Condition (H4) prevents the best transfer from being forced onto cells whose credit $c'_C-b'_C$ at vanishing failure fraction is negative. When every cell is the band of a single child state $j$, as for the signed rows, write $m_j,d'_j,c'_j,b'_j$ for the quantities of that cell. Then~\eqref{pr:dual} and (H4) are exactly the dual tests~\eqref{as:dual} and the cutoff test of Appendix~\ref{as:section}. The cutoff test is needed: for the signed six-slot row of Section~\ref{sg:section} some cells of states $0$ to $5$ have $b'_C>c'_C$.
+
+\begin{proof}
+We first show that on every probe, for a suitable transfer $\pi$,
+\begin{equation}\label{pr:probe}
+ \text{local log numerator}+\text{transferred child score}\ \ge\ p\Bigl(\frac{\gamma_i}r+\varepsilon_{\rm d}\Bigr),
+\end{equation}
+where $\varepsilon_{\rm d}>0$ is the slack in~\eqref{pr:dual}, the least over its finitely many test points. If $p=0$, take no transfer; the local log numerator is at least $M_i S_i(z_t)\ge0$.
+
+Let $p>0$. By (H1) the local log numerator is at least
+$pM_i\EE[l_i(\min(\zeta,h_i))\mid U'\le p]+(1-p)M_iS_i(z_t)$. Since $l_i$ is continuous and nondecreasing, $l_i(\min(\zeta,h_i))=l_i(h_i)-\int_0^{h_i}\mathbf 1_{\{\zeta<w\}}\,dl_i(w)$, so by Lemma~\ref{pr:coupling}(c)
+\[
+ M_i\EE[l_i(\min(\zeta,h_i))\mid U'\le p]=L_i^*-M_i\int_0^{h_i}Q(w)\,dl_i(w)\ \ge\ L_i^*-\sum_Cd'_C\overline Q_C ,
+\]
+where $\overline Q_C$ is the average of $Q$ over $C$. The inequality holds cell by cell: $l_i$ is concave, so its derivative $l_i'$ is nonincreasing, while $Q$ is nondecreasing; integrating $(l_i'(w)-l_i'(w'))(Q(w)-Q(w'))\le0$ over $C\times C$ gives $(W-u)\int_Cl_i'Q\le\int_Cl_i'\int_CQ$.
+
+At a rank $w$ of cell $C$ with $Q(w)>0$ the child fails with fraction $pQ(w)$ by Lemma~\ref{pr:coupling}(c), and its target times $\lambda_C$ is
+\[
+ \lambda_CT_j(pQ(w))=p\,\tilde c(w)+(1-p)(c'_C-b'_C),\qquad \tilde c(w):=c'_C-b'_C(1-Q(w)).
+\]
+Put $\tilde c=0$ where $Q=0$. All functions here are step functions with finitely many steps, since $d_Y$ takes finitely many values and so does $p(\cdot)$. Let $V$ be the largest value of $\int\tilde c\,d\pi$ over subprobabilities supported on $\{Q>0\}$ with density at most $f_C$ on each cell. Filling the positive values of $\tilde c$ in decreasing order (ties in any order) at full density, until mass one or exhaustion, attains $V$, and with $v^*$ the last value filled (or zero on exhaustion)
+\[
+ V=v^*+\sum_Cf_C\int_C(\tilde c-v^*)_+\,dw\ \ge\ \min_{v\ge0}\Bigl(v+\sum_C\frac1{W-u}\int_Cm_C(\tilde c(w)-v)_+\,dw\Bigr).
+\]
+On each cell and for every $v\ge0$ we have the pointwise bound
+\[
+ m_C(\tilde c(w)-v)_+-d'_CQ(w)\ \ge\ -\bigl[d'_C-\min(m_C,d'_C/b'_C)(c'_C-v)_+\bigr]_+ .
+\]
+Indeed, if $Q(w)=0$ the left side is zero; if $v\ge c'_C$ it is at least $-d'_C$; otherwise, with $m'=\min(m_C,d'_C/b'_C)$, it is at least $m'(c'_C-v)-m'b'_C(1-Q)-d'_CQ\ge m'(c'_C-v)-d'_C$, using $m'b'_C\le d'_C$ and $0\le Q\le1$. Averaging over each cell and adding,
+\[
+ L_i^*-\sum_Cd'_C\overline Q_C+V\ \ge\ L_i^*+\min_{v\ge0}\mathcal F(v),\qquad
+ \mathcal F(v):=v-\sum_C\bigl[d'_C-\min(m_C,d'_C/b'_C)(c'_C-v)_+\bigr]_+ .
+\]
+Each bracket is a convex function of $v$ on $(-\infty,c'_C]$ and constant afterwards. Hence $\mathcal F$ is concave between consecutive points of $\{0\}\cup\{c'_C:c'_C>0\}$ and increasing beyond the largest, and its minimum over $v\ge0$ is attained at one of these points. By~\eqref{pr:dual} the right side is at least $\gamma_i/r+\varepsilon_{\rm d}$.
+
+Let $\pi^*$ attain $V$. The transferred score is at least $pV+(1-p)\int\lambda_CT_j(0)\,d\pi^*$, so the left side of~\eqref{pr:probe} is at least $p(\gamma_i/r+\varepsilon_{\rm d})+(1-p)\bigl[M_iS_i(z_t)+\int(c'_C-b'_C)\,d\pi^*\bigr]$. If no cell has $b'_C>c'_C$, the bracket is nonnegative. Otherwise let $\mathcal C_{\rm g}$ be the set of cells named in (H4), and $a_0$ the least left endpoint of a cell of $\mathcal C_{\rm g}$; then $M_iS_i(a_0)\ge\Xi$ by monotonicity, and every cell of $\mathcal C_{\rm g}$ lies in $(a_0,h_i]$. If $z_t\ge a_0$, the bracket is at least $M_iS_i(a_0)-\Xi\ge0$, since $\pi^*$ has mass at most one. If $z_t<a_0$, then $Q=1$ on every cell above $a_0$, so the cells of $\mathcal C_{\rm g}$ carry the value $c'_C$, which exceeds every value of $\tilde c$ on a cell with $b'_C>c'_C$. Their capacity, which exceeds one, is exhausted only after mass one is reached, and $\pi^*$ puts no mass on cells with $b'_C>c'_C$. The bracket is again nonnegative. This proves~\eqref{pr:probe}.
+
+Let $p_k$ be the child failure fraction on probe $k$. Summing~\eqref{pr:probe} and using Lemma~\ref{pr:accounting}, Lemma~\ref{pr:oriented-lists}(c), and $\frac1r\sum_kp_k\ge\alpha$ when $p_{\rm out}>0$,
+\[
+ \text{score}\ \ge\ \gamma_i\Bigl(\alpha+(1-2\alpha)\bigl(p_{\rm out}-\tfrac1{2J}\bigr)\Bigr)+r\alpha\varepsilon_{\rm d}-K_i-\upsilon_i\ \ge\ T_i(p_{\rm out}),
+\]
+where the last step uses (H5) and the definition of $\upsilon_i$.
+\end{proof}
+
+For a median row, the children return scalars and $Q$ is the indicator of $w>\zeta$ with $\zeta=\mu\{s:d_s(Y)\ge D(x)\}$. The certificate then tests the step functions directly, which is sharper than~\eqref{pr:dual}.
+
+\begin{lemma}[Charge test for median returns]\label{pr:charge-median}
+Consider a call in state $i$ of a median row whose children satisfy their targets $c_j$ at every transfer at which the child price fails. Assume (H1) and (H2) with the scalar coupling, and, for a constant $\upsilon_{\rm m}\in(0,1)$, let $V_i(z)$ be the largest integral of $\lambda_C(c_{j_C}-\upsilon_{\rm m})$ over subprobabilities on $(z,h_i]$ with density at most $f_C$ on each cell. If
+\begin{equation}\label{pr:median-charge}
+ c_i+K_i\ <\ \frac r2\bigl\{M_il_i(z)+V_i(z)\bigr\}\qquad(0\le z\le h_i),
+\end{equation}
+then for some $\upsilon_i>0$ a call with deficit and further expenses at most $\upsilon_i$ has executed score at least $c_i$ whenever its returned price fails.
+\end{lemma}
+
+\begin{proof}
+Let the returned price fail. By Lemma~\ref{pr:oriented-lists}(d) at least $(r+1)/2$ child prices $x$ fail $t$. On such a probe $p=1$, the coupling is deterministic, and $\zeta=\mu\{s:d_s(Y)\ge D(x)\}$. By (H1) the local log numerator is at least $M_il_i(\min(\zeta,h_i))$. Every rank $w\in(\zeta,h_i]$ has $d_Y(w)<D(x)$, so the child fails at $t'=\max(t,d_Y(w))$ and pays $c_j$; the transfer yields at least $V_i(\zeta)$, with $\upsilon_{\rm m}$ to spare per unit of transferred mass. For $\zeta\ge h_i$ take no transfer and use $l_i(h_i)$. On the other probes the local log numerator is at least $M_iS_i(z_t)\ge0$ and we take no transfer. The finitely many strict inequalities~\eqref{pr:median-charge}, checked at cell endpoints and interpolated as in Appendix~\ref{app:envelopes}, have a positive least slack. Lemma~\ref{pr:accounting} completes the proof.
+\end{proof}
+
+\subsection{The certified rows}\label{pr:rows}
+
+\paragraph{Reference measures of winner rows.} The three kinds of winner rows share the following nominal references; their deep part is the \emph{reserve} used in Appendix~\ref{app:envelopes}. The true experts of a class active at a call depend on the analysis data only through their tuple, their copy index and the threshold description at the activation call of the class. That description is either inherited from above the current call, and then it is fixed data, or it names a pivot born at an edge between the current call and the activation; only the last birth on this path matters. We say that such a pivot is born $k$ edges ahead if it is born at the $(k+1)$st edge below the current call. Let $f_i$ be the density cap of state $i$, namely $f_i=F/h_i$ for the median and list rows and $f_i=F/(\kappa G^i)$ for the ordered row, where $F>0$ is a row parameter. For the median and list rows let $U_G:=\max_{0\le j\le K}G^j/h_j$. The coefficients of the nominal reference are
+\[
+ I_\ell:=o\,x_0^\ell,\qquad
+ P^i_{\ell,0}:=I_\ell f_i,
+\]
+and, for $1\le k<\ell$,
+\[
+ P^i_{\ell,k}:=I_\ell F\beta^kG^{-i}U_G\quad\text{(median and list rows)},\qquad
+ P^i_{\ell,k}:=\frac{I_\ell F\beta^k}{\kappa G^i}\quad\text{(ordered row)}.
+\]
+The \emph{nominal reference} of a call in state $i$ with incoming law $\mu$ consists of the following components. Its local part is $M_i$ times the tuple law of Lemma~\ref{pr:tuple} chosen by the parent, or the product law $\mu^{\otimes q}$ at run entry. At each offset $\ell\ge1$ it has the inherited component $I_\ell\,\mu^{\otimes q}$, with the inherited threshold description, and for each $0\le k<\ell$ the component $P^i_{\ell,k}\,\mu^{\otimes q}\otimes\mu$, whose last draw is the pivot born $k$ edges ahead. Each component is pushed forward to true experts of the class at offset $\ell$.
+
+\begin{lemma}[Reserve domination]\label{pr:reserve}
+Consider a winner row satisfying~\eqref{pr:admissible} in every cell, with the multipliers~\eqref{pr:lambda}. For every probe and every subprobability $\pi$ on ranks with density at most $f_i$, the measure $\int\lambda(w)\mathcal V_w\,d\pi(w)$, where $\mathcal V_w$ is the nominal reference of the child with the analysis data of rank $w$ and offsets are increased by one, is dominated by the deep part of the nominal reference of the call. The nominal mass at offset $\ell$ is at most $C_0(1+\ell)\rho^\ell$ for a constant $C_0$ of the row, and the total nominal deep mass is at most
+\begin{equation}\label{pr:nominal}
+ R_i^*=\frac{o\,x_0}{1-x_0}\Bigl(1+\frac F{h_i}+\frac{FU_G}{G^i}\frac{\rho}{1-\rho}\Bigr),\qquad\text{respectively}\qquad
+ R_i^*=\frac{o\,x_0}{1-x_0}\Bigl(1+\frac{F}{\kappa G^i(1-\rho)}\Bigr)
+\end{equation}
+for the median and list rows, respectively the ordered row.
+\end{lemma}
+
+\begin{proof}
+Fix a cell $(u,W]$ with child state $j$ and $b'=\beta G^{j-i}$, and a rank $w$ in it. By the construction of $\mu'$, every slot multiplier is at most $b'$, so a product of $k$ draws from $\mu'$ has density at most $(b')^k$ with respect to $\mu^{\otimes k}$. We compare each component of $\lambda\mathcal V_w$ with a component of the parent, and then integrate against $\pi$, which has mass at most one. Two cases arise for the threshold. If no pivot is born at the edge, the child's inherited description is the parent's. If a pivot is born at rank $w$, it is the slot containing $w$, and integrating $\pi$ over the ranks of one slot $e$ gives at most $f_i\mu_e$; so the pivot becomes a draw from $\mu$ and the coefficient gains the factor $f_i$.
+
+\emph{Child local part.} It is $M_j$ times a tuple law of density at most $D'$, so $\lambda M_jD'\le o\,x_0=I_1$ by~\eqref{pr:lambda}. Without a birth it fits under $I_1\mu^{\otimes q}$; with a birth it fits under $I_1f_i\,\mu^{\otimes q}\otimes\mu=P^i_{1,0}\,\mu^{\otimes q}\otimes\mu$.
+
+\emph{Child inherited components.} At child offset $\ell-1\ge1$ the coefficient $I_{\ell-1}$ times density $(b')^q$ times $\lambda\le x_0/(b')^q$ gives at most $I_\ell$. Without a birth this fits under the parent's inherited component at offset $\ell$, and with a birth under $P^i_{\ell,0}$.
+
+\emph{Child pivot components.} A pivot born $k$ edges ahead of the child is born $k+1$ edges ahead of the parent; a birth at the current edge is irrelevant, since it is not the last one. The $q+1$ draws have density at most $(b')^{q+1}$, so the coefficient becomes at most $\lambda(b')^{q+1}P^j_{\ell-1,k}\le x_0b'P^j_{\ell-1,k}$. For the median and list rows, $x_0b'P^j_{\ell-1,0}=I_\ell F\beta G^{-i}(G^j/h_j)\le P^i_{\ell,1}$ since $G^j/h_j\le U_G$, and $x_0b'P^j_{\ell-1,k}=P^i_{\ell,k+1}$ for $k\ge1$. For the ordered row, $x_0b'P^j_{\ell-1,k}=I_\ell\beta^{k+1}F/(\kappa G^i)=P^i_{\ell,k+1}$ for all $k\ge0$, using $b'F/(\kappa G^j)=\beta F/(\kappa G^i)$.
+
+All these bounds are uniform in $j$ and $w$, so integrating against $\pi$ keeps them. For the masses, $\sum_{\ell\ge1}I_\ell=o\,x_0/(1-x_0)$ and, since $x_0^{k+1}\beta^k=x_0\rho^k$,
+\[
+ \sum_{\ell\ge2}\sum_{k=1}^{\ell-1}x_0^\ell\beta^k=\sum_{k\ge1}\beta^k\frac{x_0^{k+1}}{1-x_0}=\frac{x_0}{1-x_0}\frac{\rho}{1-\rho},
+\]
+which gives~\eqref{pr:nominal}; for the ordered row the sum starts at $k=0$ and gives $x_0/((1-x_0)(1-\rho))$. At offset $\ell$ every coefficient is a constant times $x_0^\ell\beta^k\le\rho^\ell$, since $x_0=\rho/\beta$, $\beta>1$ and $k<\ell$, and there are at most $\ell+1$ of them; this is the offset bound.
+\end{proof}
+
+The executed reference takes, for each nominal component, the pointwise maximum over the $r$ probes of the required transfer densities, computed with independent uniform positions inside slots and then projected to experts; it is dominated by the nominal reference and, by Lemma~\ref{pr:reserve}, dominates every transfer. Appendix~\ref{app:env-measures} gives this construction in detail, and Appendix~\ref{app:env-mass} bounds the masses $a_\ell$ of the executed reference at each offset by the executed orderings. Appendix~\ref{al:sec} records the changes for the list and ordered rows. With these masses the expense of Lemma~\ref{pr:accounting} is
+\[
+ K_i=rM_i\log(1+\eta\varepsilon_*)+M_i\log\frac1{s_0}+\sum_{\ell\ge1}a_\ell\Bigl(r\mathcal L_{\ell-1}+\log\frac1{s_\ell}\Bigr),
+\]
+with the offsets from seven onward paid at the common rate of the far fraction.
+
+\begin{lemma}[Median rows]\label{pr:median-rows}
+The rows of arities $2,3,4,5$ in \path{certificates/transport/envelopes/rows}, with their policies, are certified median rows of winner type $\Wrow q$. Their branching numbers, rates and slopes are those of Table~\ref{pr:table}.
+\end{lemma}
+
+\begin{proof}
+(R1) is checked in exact arithmetic by the certificate of Appendix~\ref{app:envelopes}, together with Lemma~\ref{pr:tuple} and~\eqref{pr:lambda}. (R2) is Lemma~\ref{pr:reserve} together with the executed masses of Appendix~\ref{app:env-mass}. For (R3), Lemma~\ref{pr:winner-profile} gives (H1) with the profile $l$ there, and Lemma~\ref{pr:charge-median} applies with $\upsilon_{\rm m}=10^{-3}$, since the certificate verifies~\eqref{eq:envelope-charge}, which is~\eqref{pr:median-charge}. The same certificate verifies~\eqref{eq:envelope-floor}, which is (R4) with $U_i=M_i+R_i^*$ and a margin $\upsilon\le10^{-3}$. (R5) is verified with interval logarithms by the certificates described in Section~\ref{pr:verify}.
+\end{proof}
+
+\begin{lemma}[The list row]\label{pr:list-row}
+The arity-six row in \path{certificates/lists}, with list length $J=10\,000\,001$, is a certified list row of winner type $\Wrow6^{\rm list}$. It has $r=9943$, $25$ states and $192$ cells per state; its targets are~\eqref{pr:target} with the coefficients $\gamma_i$, allowances $P_i$ and trimming $\alpha$ of the data file.
+\end{lemma}
+
+\begin{proof}
+(R1) and (R2) follow as for the median rows, with the masses of Appendix~\ref{al:list}. For (R3) we apply Lemma~\ref{pr:charge-test}. Lemma~\ref{pr:winner-profile} gives (H1) with $l_i=l$ and $S_i=S$; $l$ is concave and increasing on $[0,1]$ because $H_6$ is. In state $i$ the cell quantities are $m_C=F/m_c$, $d'_C=M_i(\log(1+\eta)-\log(1-\eta))(H_6(W)-H_6(u))$, $c'_C=\lambda((1-\alpha)\gamma_j-P_j)$ and $b'_C=\lambda(1-2\alpha)\gamma_j$, and $L_i^*=M_i[\log(1+\eta)-(\log(1+\eta)-\log(1-\eta))(1-h_i)^6]$. The certificate verifies~\eqref{pr:dual} at all test points and $K_i<P_i-10^{-3}$, and (H4) is vacuous because no cell has $b'_C>c'_C$; moreover $\max_i\gamma_i/(2J)<10^{-4}$, so (H5) holds with slack above $9\cdot10^{-4}$. It also verifies $\gamma_i/2-P_i>2(M_i+R_i^*)\bar{\mathcal L}+10^{-3}$, which gives (R4). (R5) is verified by the same certificate.
+\end{proof}
+
+For the certified data every credit at vanishing failure fraction is positive, $\alpha\gamma_j>P_j$, so the cutoff test (H4) holds vacuously for this row. The signed six-slot row of Section~\ref{sg:section} needs (H4).
+
+\paragraph{The ordered row.} For linear programming every hypothesis we need has its support on slots of one sign (Section~\ref{lp:section}). Then the members of an ordered return can be compared as a whole. Fix such a hypothesis, with common sign $\sigma_0$. Read the eleven prices of a return in increasing signed order, reversing them if $\sigma_0=-1$. Along this order every signed price of a slot of $S$ is nondecreasing, so every surplus is nonincreasing, and the prices failing a threshold $t$ form an initial segment. Its length is the \emph{grade} of the return at $t$. By the symmetry $W_{11-l}=1-W_l$, the first $k$ prices in signed order carry total feedback weight $W_k$.
+
+\begin{lemma}[The ordered row]\label{pr:ordered-row}
+For hypotheses supported on slots of one sign, the arity-six row in \path{certificates/ordered}, with $r=10093$, $25$ states, $168$ cells per state and $n_{\rm ord}=11$, is a certified row of winner type $\Wrow6^{\rm ord}$ with targets $c_{i,k}=r\tau_kb_i-K_i$ at grade $k\ge1$, where $b_i$ and $K_i$ are the per-probe credits and allowances of the data file.
+\end{lemma}
+
+\begin{proof}
+(R1) and (R2) are as for the other winner rows, with the masses of Appendix~\ref{al:ordered}. For (R4) the certificate verifies $c_{0,6}>2(M_0+R_0^*)\bar{\mathcal L}+10^{-3}$, and (R5) is verified by the same certificate. It remains to prove (R3).
+
+\emph{Quantiles.} Suppose the $k$th returned price in signed order fails $t$ at a slot $s=(i,\sigma_0)$. We claim that at least $r\tau_k$ child middle prices fail $t$ at $s$. If $\sigma_0=1$, the $k$th price has $i$th coordinate equal to the order statistic of rank $\lceil r\tau_k\rceil$ of the child middle prices, and all child prices up to this rank fail at $s$. If $\sigma_0=-1$, the $k$th price in signed order is the returned price of index $12-k$, whose rank is $\lceil r(1-\tau_k)\rceil<r(1-\tau_k)+1$; the child prices of this rank and above, more than $r\tau_k$ of them, fail at $s$.
+
+\emph{One probe.} Let the child prices in signed order have maximum surpluses $D_1\ge\cdots\ge D_{11}$, let $\bar s=\#\{l:D_l>t\}$ be the child grade, and for a rank $w$ let $k(w)=\#\{l:D_l>\max(t,d_Y(w))\}$; this is the child grade at the transferred threshold, and it is nondecreasing in $w$. Put $G_k=\log(1+\eta(1-2W_k))$. Consider a true expert, and an option $o$ maximizing utility at $Y$ (Lemma~\ref{ex:true-gain}).
+
+If $\bar s<6$, an inside maximizer $o$ has $d_o(Y)\ge t$. At each of the $11-\bar s$ successful child prices its surplus is at most $t$, so its signed price is at least $Y_o$, with equality only if $o$ maximizes the surplus there with value $t\ge0$, when consistency gives a positive label. These prices have weight $1-W_{\bar s}>\frac12$, so $f_o\ge1-2W_{\bar s}>0$, while $f_\bot=0$. The gain is nonnegative.
+
+If $\bar s\ge6$, let $w$ be the rank of the best slot of the tuple. If $k(w)<\bar s$, then $d_Y(w)>t$, every maximizer is a tuple slot $o$ with $d_o(Y)=d_Y(w)$, and every child price with $D_l\le d_Y(w)$ gives $o$ a positive sign, at equality by consistency since then $d_Y(w)>t\ge0$. These are $11-k(w)$ prices of weight $1-W_{k(w)}$, so the gain is at least $1-2W_{k(w)}$. If $k(w)=\bar s$, an inside maximizer has positive sign at the successful prices, and $\bot$ has payoff $0\ge1-2W_{\bar s}$. In both cases $\log(1+\eta g_e)\ge G_{k(w)}$. The function $w\mapsto G_{k(w)}$ is nonincreasing and constant on slot intervals, and the best rank of the tuple is at most $z$ with probability at least $H_6(z)$ at slot boundaries. Summing over the slot boundaries, the local log numerator is at least
+\begin{equation}\label{pr:graded-local}
+ M_i\int_0^1G_{k(w)}\,dH_6(w).
+\end{equation}
+
+At a rank $w$ of a cell with child state $j$ the child has grade $k(w)$, and for $k(w)\ge1$ its target is $c_{j,k(w)}$. Put $\mathsf Q_0=0$ and $\mathsf Q_k=\lambda(c_{j,k}-10^{-3})_+$. As in the proof of Lemma~\ref{pr:charge-test}, the best transfer yields
+\begin{equation}\label{pr:graded-dual}
+ \max_\pi\int\mathsf Q_{k(w)}\,d\pi=\min_{y\ge0}\Bigl[y+\frac F{\kappa G^i}\int_0^{h_i}(\mathsf Q_{k(w)}-y)_+\,dw\Bigr].
+\end{equation}
+On each cell $G_{k(w)}$ and $H_6'(w)$ are both nonincreasing, so the average of their product is at least the product of their averages. The contribution of a cell is therefore at least the uniform average over $w$ in the cell of $M_i[H_6(W)-H_6(u)]G_{k(w)}+\frac{F(W-u)}{\kappa G^i}(\mathsf Q_{k(w)}-y)_+$, which is at least the minimum over $k$ of the same expression. Hence the sum of~\eqref{pr:graded-local} and~\eqref{pr:graded-dual} is at least the minimum over $y\ge0$ of
+\begin{equation}\label{pr:piece}
+ y+M_i(1-h_i)^6G_{11}+\sum_{(u,W]}\min_{0\le k\le11}\Bigl\{M_i[H_6(W)-H_6(u)]G_k+\frac{F(W-u)}{\kappa G^i}(\mathsf Q_k-y)_+\Bigr\}.
+\end{equation}
+Between consecutive values of the $\mathsf Q_k$, including zero, every term is a minimum of affine functions of $y$, so~\eqref{pr:piece} is concave there, and beyond the largest value it increases. The certificate evaluates this piecewise linear function exactly and verifies that its minimum over $y\ge0$ exceeds $b_i$, for every state $i$.
+
+\emph{Induction.} Let the return have grade $k\ge1$. By the quantile claim at least $r\tau_k$ probes have a failing child middle price, and on each of them local log numerator plus transfer exceeds $b_i$. On every other probe the gain is nonnegative and we transfer nothing. Lemma~\ref{pr:accounting} with the certified bound on the expense, which is below $K_i$, gives score above $r\tau_kb_i-K_i=c_{i,k}$. The certificate also verifies $c_{i,1}>10^{-3}$. All margins are strict and finite in number, which gives the margin $\upsilon$ of (R3).
+\end{proof}
+
+\paragraph{Signed rows.} Section~\ref{sg:section} supplies the signed rows $\Srow6$, $\Srow5$ and $\Srow4$ for fixed points (Lemma~\ref{sg:rows-fp}) and the signed six-slot row for linear programming (Lemma~\ref{sg:row-lp}). They are certified rows in the sense of Definition~\ref{pr:row}. For the list rows $\Srow6$ and $\Srow5$, (R3) is obtained from Lemma~\ref{pr:charge-test}, and for the median rows from Lemma~\ref{sg:median-induction}. Both lemmas are applied with the profiles $l_i,S_i$ of the signed rows, which include the effect of the corrections allowed by Definition~\ref{sg:signed-contract}. The local references have mass at most $M_i$, and the boosts are those of Section~\ref{sg:section}: strict for rule (B) and full for rule (L).
+
+The numerical data of the rows (the branching numbers, the list length $J$, the numbers of states and cells, $n_{\rm ord}$, the weights $W_l$ and the quantiles $\tau_l$) come from a numerical search, and the proofs use them only through the inequalities that the certificates check. Roughly, $r$ trades the rate $\log A_*/\log r$ against the work of one level, $J$ must make $\gamma_i/(2J)$ negligible in (H5), and the cells discretize the rank interval. The margin $10^{-3}$, written $\upsilon_{\rm m}$ for median rows, is one fixed constant for all rows. These choices make the constants hidden in our $O$-bounds very large; for instance each ordinary level multiplies the number of calls by $r$, which lies between $6519$ and $18023$ for the winner rows.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{llrrll}
+\toprule
+row & return & $r$ & states & rate $\varpi$ & slope $\hat\varpi$\\
+\midrule
+$\Wrow6^{\rm list}$ & list, $J=10^7+1$ & 9943 & 25 & .0412466 & .8401\\
+$\Wrow6^{\rm ord}$ & ordered, $n_{\rm ord}=11$ & 10093 & 25 & .0411746 & .8377\\
+$\Wrow5$ & median & 7227 & 13 & .036957 & .785\\
+$\Wrow4$ & median & 6519 & 13 & .029353 & .785\\
+$\Wrow3$ & median & 6955 & 13 & .019343 & .7739\\
+$\Wrow2$ & median & 18023 & 13 & .007887 & --\\
+\bottomrule
+\end{tabular}
+\caption{The certified winner rows. The rates and slopes are rational lower bounds certified by interval logarithms. The slopes enter only the histories of linear programming, which use those of $\Wrow6^{\rm ord}$, $\Wrow5$ and $\Wrow4$; the other slopes are listed for completeness.}\label{pr:table}
+\end{table}
+
+\subsection{Joining runs}\label{pr:join}
+
+Between two consecutive runs, with upper row $\mathsf R$ and lower row $\mathsf R'$ of arities $q\ge q'$, the schedule inserts two frames (Figure~\ref{pr:fig-frames}).
+
+\begin{definition}[Boundary frames]\label{pr:frames}
+Fix an odd integer $m_0$, chosen in Lemma~\ref{pr:concat}.
+\begin{enumerate}[label=(\roman*)]
+\item The \emph{boundary market} is an additional call of the upper type, the last activation of the upper run. It makes $r$ probes of the upper row with the law and threshold it receives, without boosts and without assigning a pivot. It updates its local class as the upper row does, and returns to lower classes with the far fraction $s_\infty$ of the upper row, as do the ordinary calls of the upper run.
+\item Each probe of the boundary market obtains its child price from a \emph{repetition frame}. The frame passes the unchanged threshold and law to $m_0$ successive \emph{lower entries}, each a call of the lower row in state zero with a product tuple law, and keeps the lower weights from one entry to the next. It returns the coordinatewise median of the middle members of the entries' returns, and it returns $(1+P)/2$ to each lower class, where $P$ is the product of that class's returns on the $m_0$ entries.
+\item The probe orients the median returned by its repetition frame by its labels and forms its feedback. The boundary market returns the coordinatewise median of its $r$ probe prices. If the upper row returns lists, the boundary market orients this median and repeats it $J$ times; if the upper row returns ordered prices, it repeats it $n_{\rm ord}$ times.
+\item Neither frame creates a pivot or contributes a price to the leaf median.
+\end{enumerate}
+\end{definition}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  every node/.style={font=\small},
+  box/.style={draw,rounded corners,inner sep=3pt,align=center},
+  >=Stealth]
+\node[box] (up) at (0,0) {last ordinary call of the upper run};
+\node[box] (bm) at (0,-1.2) {boundary market (upper type, $r$ probes)};
+\node[box] (f1) at (-3.6,-2.6) {repetition frame};
+\node (fd) at (0,-2.6) {$\cdots$};
+\node[box] (f2) at (3.6,-2.6) {repetition frame};
+\node[box] (l1) at (-5.2,-4.0) {lower entry};
+\node (ld) at (-3.6,-4.0) {$\cdots$};
+\node[box] (l2) at (-2.0,-4.0) {lower entry};
+\node at (3.6,-4.0) {$m_0$ lower entries};
+\draw[->] (up) -- (bm);
+\draw[->] (bm) -- node[above left,pos=.5] {probe $1$} (f1);
+\draw[->] (bm) -- node[above right,pos=.5] {probe $r$} (f2);
+\draw[->] (f1) -- (l1);
+\draw[->] (f1) -- (l2);
+\draw[->] (f2) -- (3.6,-3.7);
+\node[align=center] at (-3.6,-4.75) {$m_0$ entries in state zero,\\ lower weights kept between them};
+\end{tikzpicture}
+\caption{The frames at a boundary between runs. Each lower entry starts a run of the lower row.}\label{pr:fig-frames}
+\end{figure}
+
+The proof that these frames preserve the induction transports a reserve for the lower run up through the upper run. The next lemma bounds the cost of this transport, and of transport across any number of runs.
+
+\begin{lemma}[Transport across runs]\label{pr:transport}
+Let a component of a reference be a constant times a product of $k$ independent draws from the law of a child, at an ordinary edge of a certified row of arity $v\ge k-1$, from state $i$ to state $j$. Its transfer by $\lambda\,d\pi$ is dominated by a product of $k$ draws from the parent law with coefficient multiplied by at most
+\[
+ \rho\,\beta^{k-1-v}(g_j/g_i)^{k-v}.
+\]
+If instead one of the draws is a pivot born at this edge, the factor is at most $f_{\max}\rho\,\beta^{k-2-v}(g_j/g_i)^{k-1-v}$, and the pivot becomes a draw from the parent law.
+\end{lemma}
+
+\begin{proof}
+By (R1) every slot multiplier is at most $b'=\beta g_j/g_i$, so the density of the child product with respect to the parent product is at most $(b')^k$, and $\lambda(b')^k\le(\rho/\beta)(b')^{k-v}$. Integrating against $\pi$, of mass at most one, does not increase this. At a present birth the pivot is the slot containing the rank $w$; integrating $\pi$ over the rank interval of a slot $e$ gives at most $f_{\max}\mu_e$, so the pivot becomes a draw from $\mu$ with factor $f_{\max}$, and only $k-1$ draws carry multipliers.
+\end{proof}
+
+Within a run the state ratios telescope. Fix a class of arity $q_c$ and a call $u$ above its activation. Let $I_u$ be the set of ordinary edges from $u$ down to the activation, with arities $v_e$ and row parameters $\rho_e,\beta_e$, and let $\mathcal D$ be the total depth of the recursion.
+
+\begin{lemma}[Joining runs]\label{pr:concat}
+Fix a schedule of certified rows of nonincreasing arity, consecutive rows possibly of equal arity, joined by the frames above. The frames may join a list or ordered row to a median row, a signed row to a winner row and conversely, and rows of equal arity.
+\begin{enumerate}[label=(\alph*)]
+\item \emph{Relative decay.} There are constants $C_0,a$ such that, with references built as below, the nominal mass of every class at every call $u$ is at most
+\[
+ U_u^{\rm rel}:=C_0(1+\mathcal D)^a\prod_{e\in I_u}\rho_e\beta_e^{q_c-v_e}\ \le\ C_0(1+\mathcal D)^a\prod_{e\in I_u}\rho_e .
+\]
+\item \emph{Absolute caps.} The references can be capped atomwise so that the mass of every class at $u$ is also at most
+\[
+ U_u^{\rm abs}:=C_0(1+\mathcal D)^a(2N)^{q_c+1}\prod_{e\in I_u}\rho_e\beta_e^{-v_e-1},
+\]
+without changing (R3), (R4), or the domination and mass bounds of (R2), for any row; the capped deep components need not be products. Both caps depend only on public data.
+\item \emph{Boundaries.} There are a rational $\theta>0$ and an odd $m_0$ for each boundary, depending only on the rows, and a constant $\upsilon_0>0$, such that the following holds for every consistent hypothesis. Suppose every call of the schedule has deficit at most $\upsilon_0$ on its nominal reference (hence also on its executed reference, since the integrand of the deficit is nonnegative). Then every ordinary call satisfies the condition $\xi_{\rm def}\le\upsilon$ of (R3) for its row, with the further components below. If, moreover, every lower entry below a boundary market whose middle member fails has executed score at least its target $T_0^{\rm mid}$, then the boundary market, whenever its return fails, has executed score at least $T^{\max}_j$ of the upper row in every state $j$.
+\item \emph{Public caps.} Put $U_u:=\min(U_u^{\rm rel},U_u^{\rm abs})$. For each class, $U_u$ bounds the mass of every reference, nominal or executed, against which the analysis integrates the log returns of the class at $u$, and $U_u$ does not increase along the path from the activation of the class up to the root.
+\item \emph{Overhead.} The two frames of one boundary multiply the number of calls below them by at most $r\,m_0$, and the number of label queries and median computations by a constant depending only on the rows.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{References.} Proceed upwards from the last run. Within a run the references are those of (R2). At the boundary market use zero local reference. Its deep reference is $\theta\mathcal V_{\rm low}$, where $\mathcal V_{\rm low}$ is the nominal reference of a lower entry in state zero with the incoming law and threshold of the boundary; the same $\mathcal V_{\rm low}$ serves every repetition and every probe, since their incoming data agree. At an ordinary upper call add, as further components, the transport of these boundary reserves: for each component, each possible birth level of a pivot in the upper run, and each sequence of states compatible with the edges, multiply the coefficient by the factors of Lemma~\ref{pr:transport}, and take the maximum over state sequences. A transfer at a rank of state $j$ is dominated because the state sequences through $j$ are among those maximized over. Repeating this for every boundary gives the references of all calls.
+
+(a) For a class of the current run, the nominal mass at offset $\ell$ is at most $C_0(1+\ell)\rho^\ell$ by (R2), which is the claim with $\beta^{q_c-v}=1$. For a class activated in a later run, the factors of Lemma~\ref{pr:transport} have exponents $k-v\le q_c+1-v\le1$ and $k-1-v\le q_c-v$; since $\beta>1$, each edge costs at most $\rho_e\beta_e^{q_c-v_e}$ times a power of a state ratio. Along a stretch of one run with a fixed number of draws, the state ratios telescope to a ratio of two scales raised to a bounded power, which is bounded since $1\le g_i\le g_{\max}$. A birth splits at most one stretch, and contributes the bounded factor $f_{\max}$. The boundary frames multiply by $\theta$ and do not change the law. There are finitely many runs, at most $1+\mathcal D$ birth levels, and boundedly many copy indices, so the coefficients sum to the claimed bound. The second inequality holds since $q_c\le v_e$.
+
+(b) Start with the cap $\max_iM_i$ on every atom (a descriptor with its true expert) of the local reference. Propagate it upwards: at an edge of arity $v$ an atom's cap is multiplied by at most $\lambda\le(\rho/\beta)(b')^{-v}=\rho\beta^{-v-1}(g_i/g_j)^v$, since $\pi$ has mass at most one, and at a present birth by at most $f_{\max}\lambda$, since the ranks naming a given pivot have $\pi$-mass at most $f_{\max}$. Taking the maximum over compatible state sequences, the ratios telescope as in (a). The number of atoms of a class with given birth level and copy index is at most $(2N)^{q_c+1}$. Replace every nominal and executed component by its atomwise minimum with the propagated cap. A transferred child component is dominated by the parent's executed component, and it is dominated by the parent's cap, since the child's capped measure is at most the child's cap. Hence the minimum still dominates every transfer. The local parts are not changed, since an atom of a local reference has mass at most $\max_iM_i$. The capped deep components are in general no longer products; the product form is used only to construct the uncapped references and to prove (a), and the induction uses only the domination of transfers, the local parts and the masses. All masses can only decrease, so the expense, the floor losses, the domination and mass bounds of (R2), and (R3)--(R4) remain valid for the capped references.
+
+(c) Let $\mathcal V_{\rm low}$ have mass at most $U_{\rm low}$, and let $\bar{\mathcal L}'$ and $U_0'$ be the largest single-exit floor and the nominal mass in state zero of the lower row. Every return integrated at a lower entry, also for classes activated in runs further below, uses the exit fractions of the lower row, so it is at least $e^{-\bar{\mathcal L}'}$. We assume by induction from below that the lower calls satisfy their targets, and that the entry gap (R4) of the lower row holds with $U_{\rm low}$ in place of $U_0'$. The second assumption is trivial if the lower run is the last one, since then $U_{\rm low}=U_0'$; otherwise $U_{\rm low}$ exceeds $U_0'$ by the transported reserves of the boundary below, and the assumption is part of the choice of $\theta$ there (see below). By (R4) and~\eqref{pr:common-ref}, a lower entry whose middle member fails has score at least $c':=T_0^{\rm mid}-U_{\rm low}\bar{\mathcal L}'$ on $\mathcal V_{\rm low}$, and every lower entry has score at least $-a':=-U_{\rm low}\bar{\mathcal L}'$ on $\mathcal V_{\rm low}$. Thus $c'-a'=T_0^{\rm mid}-2U_{\rm low}\bar{\mathcal L}'>0$.
+
+Each repetition frame has nominal and executed reference $\theta\mathcal V_{\rm low}$, with zero local part, and its deficit is measured there; we take $\theta\le1$. Consider a boundary market whose return fails. A slot violated by its median is violated by at least $(r+1)/2$ repetition medians, and each of these is violated by at least $(m_0+1)/2$ middle members of lower entries, which therefore fail. For a probe with a failed repetition median, the product $P$ of the returns of the $m_0$ lower entries has $\int\log P\,d\mathcal V_{\rm low}\ge\frac{m_0+1}2c'-\frac{m_0-1}2a'\ge m_0(c'-a')/2$. Since $\log\frac{1+P}2\ge\max(\log P,0)-\log2$, the return of its repetition frame has integral at least $m_0(c'-a')/2-U_{\rm low}\log2$ on $\mathcal V_{\rm low}$, and at least $-U_{\rm low}\log2$ on every probe. The boundary market returns $1-s_\infty+s_\infty\prod_k\frac{1+P_k}2\ge s_\infty\prod_k\frac{1+P_k}2$ to lower classes. Its score on $\theta\mathcal V_{\rm low}$ is therefore at least
+\[
+ \theta\Bigl(\frac{rm_0}4(c'-a')-U_{\rm low}\bigl(r\log2+\log\tfrac1{s_\infty}\bigr)\Bigr)-(r+1)\upsilon_0 ,
+\]
+where the last term pays the deficits of the frames. Its local reference is zero. A boundary return fails exactly when its scalar median fails, by Lemma~\ref{pr:oriented-lists}(a) for a list and because all copies agree for an ordered return; the failure fraction is then one and the grade eleven. So the boundary market meets the largest target of the upper row once $m_0$ is large, for fixed $\theta$.
+
+At an upper ordinary call at distance $n$ above the boundary, the further components have mass at most $C_0\theta U_{\rm low}(1+n)\rho^n\le C'\theta U_{\rm low}$ by (a), uniformly in $n$, and they dominate the corresponding components of the children by construction. Their expense in Lemma~\ref{pr:accounting} is at most $C'\theta U_{\rm low}(r\bar{\mathcal L}+\log(1/s_\infty))$. For a signed median row, where $s_\infty=1/r$, this is the term $U_{\rm f}(r\bar{\mathcal L}+\log r)$ of Lemma~\ref{sg:median-induction} with $U_{\rm f}=C'\theta U_{\rm low}$. Choose $\theta$ so small that this is at most half the margin $\upsilon$ of every upper row, that the entry gap (R4) of the upper row still holds with $U_0+C'\theta U_{\rm low}$ in place of $U_0$, and put $\upsilon_0$ equal to half the least margin. Then (R3) applies to every upper ordinary call: its children are ordinary calls of the same row or boundary markets, which meet their targets, and its deficit plus further expense is at most $\upsilon$. Choose $m_0$ after $\theta$. The mass of the lower reserve does not grow with $m_0$, because all repetitions use the same $\mathcal V_{\rm low}$. The choices proceed from the last boundary upwards, and there are finitely many of them.
+
+(d) The references are those of (a) after the capping of (b), so their masses are at most both caps. Passing from a call $u$ to its parent adds one ordinary edge $e$ to $I_u$, or none if the parent is a frame. The factor of $e$ is $\rho_e\beta_e^{q_c-v_e}\le\rho_e<1$ in $U^{\rm rel}$, since $q_c\le v_e$, and $\rho_e\beta_e^{-v_e-1}<1$ in $U^{\rm abs}$. Hence both caps, and their minimum, do not increase upwards. (e) The boundary market makes $r$ probes, each calling one repetition frame, which calls $m_0$ lower entries; each frame makes $O(1)$ label queries per child and computes one coordinatewise median.
+\end{proof}
+
+The argument is the same for equal consecutive arities as for strictly decreasing ones: at $q_c=v$ an edge costs $\rho/\beta$ or $\rho\,(g_j/g_i)$, the ratios telescope, and the one edge at which a pivot is born costs the bounded factor $f_{\max}\rho/\beta$. It makes no use of the pricing type of either row, since the boundary market takes no local credit and the lower reserve crosses upper edges only through (R1). In particular it covers a signed upper row, whose classes contain labelled copies of experts, above an ordered row, which is the junction of the linear-programming schedule. There the lower entry is an ordered call in state zero, whose entry gap (R4) is $c_{0,6}>2(M_0+R_0^*)\bar{\mathcal L}+10^{-3}$, and the boundary market of the signed row returns its oriented scalar median. The signed corrections, copy indices and marks of the upper row play no role, because the transported reserve sees only the cell multipliers $\lambda\le x_0/(b')^q$ and the slot multipliers at most $b'$. The decay across signed boundaries is part (a), using for signed rows the offset bound of (R2) supplied by Lemma~\ref{sg:nominal}. The joins used in Section~\ref{sec:fixedpoints} join consecutive types of Table~\ref{fx:types}: signed or winner, list or median, of equal or decreasing arity. They are all instances of the lemma.
+
+\subsection{Leaves, the root and the trials}\label{pr:root}
+
+\begin{lemma}[Leaves]\label{pr:leaf}
+Suppose the product of $A_*$ over the ordinary levels of every root-to-leaf path exceeds $2N$. Then for every analysis data reachable from the root by transfers, the leaf price $x$ satisfies $D(x)\le t$, and its orientation by labels has failure fraction zero at $t$.
+\end{lemma}
+
+\begin{proof}
+Suppose a slot $s\in S$ has $d_s(x)>t$. The leaf price is a weighted median, so the levels at which the posted signed price of $s$ is at most $x_s$ carry at least half of the total weight $\sum\log B$. At such a level the posted surplus of $s$ exceeds $t$, which is at least the threshold passed at that level, since thresholds never decrease. The slot therefore lies entirely above the transferred rank and receives the full multiplier $b'$ by (R1), also under the strict boost. At every other ordinary level it receives at least $b'/B$. The boundary frames do not change the law. Thus the leaf law satisfies
+\[
+ \log\frac{\mu_{\rm leaf}(s)}{\mu_{\rm root}(s)}\ \ge\ \sum_{\text{levels}}\Bigl(\log\beta-\frac12\log B\Bigr)+\sum_{\text{runs}}\log\frac{g_{\rm end}}{g_0}\ \ge\ \sum_{\text{levels}}\log A_*>\log(2N),
+\]
+because the weight of the other levels is at most half, $\beta/\sqrt B=A_*$, and in each run the state ratios telescope from $g_0=1$ to a final scale at least one. Since $\mu_{\rm root}(s)\ge1/(2N)$, this gives $\mu_{\rm leaf}(s)>1$, which is impossible. The second claim follows by Lemma~\ref{pr:oriented-lists}(a).
+\end{proof}
+
+In particular no transfer of positive failure fraction ends at a leaf, so the induction needs no assertion about leaves. With a schedule of depths $k_t$ chosen as the least integers with $r_t^{k_t}\ge(4N)^{w_t}$, the hypothesis of Lemma~\ref{pr:leaf} holds whenever $\sum_t\varpi_tw_t\ge1$, since then $\prod A_*\ge\prod r_t^{k_t\varpi_t}\ge(4N)^{\sum\varpi_tw_t}\ge4N$. Lemma~\ref{pr:leaf} needs only the base $2N$; the base $4N$ leaves a factor two of slack and changes no exponent.
+
+\begin{theorem}[Certified schedules]\label{pr:schedule}
+Fix a schedule of certified rows of nonincreasing arity, joined by the frames of Section~\ref{pr:join} with the constants of Lemma~\ref{pr:concat}, whose ordinary levels satisfy the hypothesis of Lemma~\ref{pr:leaf}. If the schedule contains the ordered row, consider only hypotheses supported on slots of one sign. Assume all labels are consistent with the hypothesis considered, every winner probe posts by Lemma~\ref{ex:posting} with a gain rule of winner type, and every signed probe meets Definition~\ref{sg:signed-contract}. There are constants $U_*$ and $c_*>a_*>0$, and $\upsilon_0>0$, depending only on the rows, with the following properties.
+\begin{enumerate}[label=(\alph*)]
+\item \emph{Root score.} For every consistent hypothesis there is a reference $\mathcal V_{\rm root}$ on true experts of the classes active at the root, of mass at most $U_*$, whose coefficients on descriptors depend only on the support of the hypothesis. If every call has deficit at most $\upsilon_0$ on its nominal reference, then the score of every root trial on $\mathcal V_{\rm root}$ is at least $c_*$ if the trial's output fails $0$, and at least $-a_*$ always.
+\item \emph{Trials.} Suppose moreover that every call of every trial has deficit at most $\upsilon_0$ on its nominal reference, that the trials are run consecutively with the weights of every class carried from trial to trial, that every class starts with unit weights and at most $e^{B_0}$ experts, that all local steps are priced as in Lemma~\ref{ex:restart} with block discounts $\Gamma$, and that the total logarithm of the discounts of blocks of type (II) on root classes over the trials is at most $\Psi$ per expert. If the number $n_{\rm tr}$ of trials is odd and $n_{\rm tr}(c_*-a_*)/2>U_*(B_0+\log\Gamma+\Psi)$, then the coordinatewise median of the $n_{\rm tr}$ trial outputs satisfies every demand of every consistent hypothesis.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(a) Fix a consistent hypothesis and build the references of Lemma~\ref{pr:concat}. We prove by induction on height that every call meets its target whenever its return fails, for every analysis data reachable from the root. A transfer of positive failure fraction never reaches a leaf by Lemma~\ref{pr:leaf}. For an ordinary call, the children meet their targets by the induction, the probes meet the pricing hypotheses of the theorem, and Lemma~\ref{pr:concat}(c) gives $\xi_{\rm def}\le\upsilon$; so (R3) gives the target of the call. For a boundary market, the lower entries meet their targets by the induction, and Lemma~\ref{pr:concat}(c) gives the largest target of the upper row. Lower entries are ordinary calls in state zero.
+
+Let $\mathcal V_{\rm root}$ be the nominal reference of the root, including the transported reserves, and $U_*$ a bound on its mass. If a trial's output, the middle member of the root's return, fails $0$, the root's executed score is at least $T_0^{\rm mid}$ of the first row, and by~\eqref{pr:common-ref} its score on $\mathcal V_{\rm root}$ is at least $c_*:=T_0^{\rm mid}-U_*\bar{\mathcal L}$; always it is at least $-a_*:=-U_*\bar{\mathcal L}$. By (R4) and the choice of $\theta$ in Lemma~\ref{pr:concat}(c), $c_*>a_*$. The coefficients of $\mathcal V_{\rm root}$ on descriptors are built from the uniform law on $S$, the row constants, the transport factors and the caps, none of which uses the numerical demands.
+
+(b) Suppose the median fails a consistent hypothesis at a slot $s$. Then at least $(n_{\rm tr}+1)/2$ trial outputs fail at $s$, and the sum of the root scores over the trials is at least $\frac{n_{\rm tr}+1}2c_*-\frac{n_{\rm tr}-1}2a_*\ge n_{\rm tr}(c_*-a_*)/2$. For each root class and each expert, the product of its root returns over the trials equals its final weight divided by its initial weight one, times the inverse of the type-(II) discounts. Here a root class is never restarted, since by hypothesis its weights are carried from trial to trial, and the root returns are taken as finally recorded: an omission or a widening of a root return is a modification at the root call of its trial, and (a) already absorbs it through the deficit of that call. By Lemma~\ref{ex:restart}(d) every individual weight is at most $\Gamma e^{B_0}$, so the logarithm of the product of the root returns is at most $B_0+\log\Gamma+\Psi$. Integrating against $\mathcal V_{\rm root}$ bounds the sum of the root scores by $U_*(B_0+\log\Gamma+\Psi)$, a contradiction.
+\end{proof}
+
+The hypotheses of (b) concern the blocks of Lemma~\ref{ex:restart}. Blocks of type (I) cause deficits inside a trial, and blocks of type (II) cause the term $\Psi$. Both are small when the block length $L_{\rm b}$ is a large enough power of the logarithm of the input size. Write $r_{\max}$ for the largest number of children of a call, including the $m_0$ entries of a repetition frame, as in Section~\ref{ex:blocks-sub}, and $\rho_{\max}<1$ for the largest parameter $\rho$ of the rows of the schedule, and put
+\[
+ e_\rho:=\frac{\log(1/\rho_{\max})}{\log r_{\max}}>0 .
+\]
+
+\begin{corollary}[Number of trials]\label{pr:trials}
+Consider a schedule as in Theorem~\ref{pr:schedule}, with block discounts $\Gamma\ge3$, and let $a$ and $C_0$ be the constants of Lemma~\ref{pr:concat}(a). There are constants $C_{\rm b}$ and $K_0$, depending only on the rows, such that the following holds. If
+\[
+ L_{\rm b}>r_{\max}^7\qquad\text{and}\qquad L_{\rm b}\ \ge\ C_{\rm b}\max\Bigl\{\bigl((1+\mathcal D)^{a+1}\log\Gamma\bigr)^{1/e_\rho},\ (1+\mathcal D)\log\Gamma\Bigr\},
+\]
+then the discounts of blocks of type (I) keep the floors and cause a deficit of at most $\upsilon_0$ at every call, and the conclusion of Theorem~\ref{pr:schedule}(b) holds for every odd $n_{\rm tr}\ge K_0(1+B_0+\log\Gamma)$.
+\end{corollary}
+
+\begin{proof}
+A block of type (I) of a class ends at a call $u$ at least $\log L_{\rm b}/\log r_{\max}-1$ edges above the activation of the class (Section~\ref{ex:blocks-sub}). Since $L_{\rm b}>r_{\max}^7$, this distance exceeds six, so the discount is applied at an offset $\ell\ge6$, or to a class of a later run, and keeps the floor (paragraph on modified returns). By Lemma~\ref{ex:restart}(b) it costs at most $U_u\log\Gamma$ at $u$. At most two edges per boundary are frame edges, and there are finitely many boundaries, so at least $\log L_{\rm b}/\log r_{\max}-c$ of these edges are ordinary, for a constant $c$. Each ordinary edge contributes a factor at most $\rho_{\max}$ to $U^{\rm rel}_u$ in Lemma~\ref{pr:concat}(a), hence
+\[
+ U_u\ \le\ C_0(1+\mathcal D)^a\rho_{\max}^{\log L_{\rm b}/\log r_{\max}-c}\ =\ C_0\rho_{\max}^{-c}(1+\mathcal D)^aL_{\rm b}^{-e_\rho}.
+\]
+At most one class per activation depth ends a block at $u$, that is at most $1+\mathcal D$ classes, so the deficit at $u$ is at most $C_0\rho_{\max}^{-c}(1+\mathcal D)^{a+1}L_{\rm b}^{-e_\rho}\log\Gamma$. This is at most $\upsilon_0$ once $C_{\rm b}^{e_\rho}\ge C_0\rho_{\max}^{-c}/\upsilon_0$.
+
+For type (II), $\Psi\le\lceil n_{\rm tr}/L_{\rm b}\rceil\log\Gamma\le(n_{\rm tr}/L_{\rm b}+1)\log\Gamma$. If also $C_{\rm b}\ge8U_*/(c_*-a_*)$, then $U_*\Psi\le n_{\rm tr}(c_*-a_*)/8+U_*\log\Gamma$, and the inequality of Theorem~\ref{pr:schedule}(b) follows from $3n_{\rm tr}(c_*-a_*)/8>U_*(B_0+2\log\Gamma)$. This holds for $n_{\rm tr}\ge K_0(1+B_0+\log\Gamma)$ with $K_0=6U_*/(c_*-a_*)$.
+\end{proof}
+
+The constants $C_{\rm b}$ and $K_0$ do not depend on the input. By Section~\ref{ex:sec}, $\log\Gamma=O(\log(N+2))$ for linear programming and $O(\log(d+L_d+2))$ for fixed points, so a block length polylogarithmic in the input size satisfies the corollary. The number of trials is then $O(1+B_0+\log\Gamma)$: this is $\softO(N^4)$ for linear programming, where $B_0=\softO(N^4)$, and $O(1+B_0+\log(d+L_d))$ for fixed points. Linear programming uses a variant of this argument with $\softO(N^4)$ trials (Section~\ref{ls:trials-sub}); this is the term $4$ in the exponent $4+X+C$ of Table~\ref{ls:runs}.
+
+\subsection{Exact verification}\label{pr:verify}
+
+The certificate files and checkers are available at \url{https://github.com/TlatoaniHJ/linear-programming-bounds}. The median rows are verified by \path{certificates/transport/envelopes/check.py}, described in Appendix~\ref{app:envelopes}. The list and ordered rows have the following checkers. Both run in a few seconds from the repository root with \texttt{python3 -I certificates/lists/check.py} and \texttt{python3 -I certificates/ordered/check.py}; optional arguments select states. Neither depends on the input.
+
+\paragraph{The list row.} The file \path{certificates/lists/data} starts with the integers $q,K,r,m_c$, the parameters $B,\kappa,\rho,\eta,o,G,F,\alpha$ and the exit fractions $s_0,s_\infty,s_1,s_2,s_3$, followed by the vectors $M_i$, $\gamma_i$ and $P_i$; \path{policies} gives the child state of each of the $192$ cells of every state. For each state the checker verifies~\eqref{pr:admissible} in exact rational arithmetic, computes the cell multipliers~\eqref{pr:lambda} and the envelope masses of Appendix~\ref{al:list}, and verifies $K_i+10^{-3}<P_i$ and $\gamma_i/2-P_i>2(M_i+R_i^*)\bar{\mathcal L}+10^{-3}$. It then rounds $d'_C$ up and $c'_C$ and $\min(m_C,d'_C/b'_C)$ down to multiples of $10^{-26}$, using the enlarged $d'_C$ throughout the cell, and evaluates the left side of~\eqref{pr:dual} at its breakpoints by an exact sweep. Rounding $c'_C$ down only increases each subtracted term for $v<c'_C$, with full loss beyond the rounded value, so the rounded function bounds the exact one from below. It checks (H4) with lower bounds on the credits of good cells against upper bounds on those of bad cells. Interval endpoints are 48-digit decimals widened outward by one unit in the last place after every operation, including the correctly rounded logarithm and exponential. The function \texttt{ledger} verifies the rate and slope inequalities of Table~\ref{pr:table} for this row and for the median rows of arities $5,4,3$. The output reports, for each state, the slack in $r$ times~\eqref{pr:dual} (at least $0.0336$) and in the expense inequality (at least $0.0398$).
+
+\paragraph{The ordered row.} The file \path{certificates/ordered/head} starts with the integers $q,K,r,m_c,n_{\rm ord}$, the parameters $B,\kappa,\rho,\eta,o,G,F$ and the exit fractions $s_0,s_\infty,s_1,s_2,s_3$, followed by $M_i$, $b_i$, $K_i$, then $W_1,\ldots,W_5$ and $\tau_1,\ldots,\tau_5$, which are extended by symmetry. For each state the checker verifies~\eqref{pr:admissible} exactly, the expense bound of Appendix~\ref{al:ordered}, $c_{i,1}>10^{-3}$, and for $i=0$ the entry gap. It verifies the lower bound $b_i$ on~\eqref{pr:piece} by an exact integer sweep (Appendix~\ref{al:ordered}). Intervals use integer endpoints in units of $10^{-40}$ with directed rounding. Logarithms use 70 terms of the series of $2\operatorname{atanh}$ after reduction to $[1,2)$, and exponentials use degree $40$ after halving the argument into $[-1,1]$. The function \texttt{ledger} verifies the rates and slopes of the ordered row and of the median rows of arities $5$ and $4$. The least certified margin in~\eqref{pr:piece}, over all states, is $4.69\cdot10^{-6}$.
+
+The rate of $\Wrow2$, and again all other rates, are verified by \path{certificates/schedule/fp_exponent.py} (Section~\ref{sec:fixedpoints}).

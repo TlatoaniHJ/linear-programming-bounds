@@ -1,13 +1,12 @@
 \section{Charge bounds from the orderings in a call}\label{app:envelopes}
-The five additional rows used by the LP and grouped fixed-point schedules have the same boost and cutoff rules as in Section~\ref{sec:transport}. To bound the cost of an ordinary call we use the envelope over its $r$ executed probes. The nominal reserve still controls the history cutoff and supplies a common measure across trials. We give the construction and then verify that it respects the boundary rule.
+The median rows used by both schedules have the same boost and cutoff rules as in Section~\ref{pr:analysis}. To bound the cost of an ordinary call we use the envelope over its $r$ executed probes. The nominal reserve still controls the history cutoff and supplies a common measure across trials. We give the construction and then verify that it respects the boundary rule.
 
 A probe posts its market price
-$y$, receives a child price $x$, and rewards a slot by the sign of
-$x_e-y_e$, using the sign label at $x$ on equality in the slot's
-orientation. At the true relative guesses the winning options maximize
+$y$, receives a child price $x$, and rewards a slot $e$ (in this appendix $s$ denotes an exit fraction, so slots are written $e$) by the sign of
+$x_e-y_e$ in the orientation of $e$, using the sign label at $x$ on equality. At the true relative guesses the winning options maximize
 $d_e(y)-t$ on the tuple together with an outside option of utility and
 payoff zero. The nonnegative threshold $t$ is initially zero. Local
-gain $g$ is the minimum winning payoff. The local update multiplies by
+gain $g$ is the minimum winning payoff (by Lemma~\ref{ex:true-gain}(c) the winner gain of a true expert is at least this). The local update multiplies by
 $(1+\eta g)/(1+10^{-12}\eta)$. An ordinary call returns the
 coordinatewise median of its odd $r$ child prices. The expert class at
 offset $\ell$ (activation $\ell$ levels below this call) returns
@@ -17,22 +16,21 @@ A nonretained class returns one. All fractions are public constants
 attached to a type and offset. The algorithm uses the same entry,
 product and affine exit operations as in Section~\ref{sec:common}. The classwise
 wealth induction applies since the return is a convex mixture
-with cash with a common coefficient throughout each class. The finite
-matrix alphabet and uniform positive return floor persist.
+with cash with a common coefficient throughout each class.
 
 The file \path{certificates/transport/envelopes/rows} lists the parameters in order of increasing arity. Each row has fields
 \[
- (q,K,r,m,B,d,\rho,\eta,o,G,F,T,s,S,s_1,s_2,s_3,c_0,\ldots,c_K).
+ (q,K,r,m,B,\kappa,\rho,\eta,o,G,F,T,s,S,s_1,s_2,s_3,c_0,\ldots,c_K).
 \]
-Here $m$ is the number of analysis cells. Set
+Here $m$ is the number of analysis cells and $\kappa$ is the initial rank cutoff of Section~\ref{pr:analysis}. Set
 \[
- Z=1+(B-1)d,\quad \beta=B/Z,\quad x_0=\rho/\beta,\quad
+ Z=1+(B-1)\kappa,\quad \beta=B/Z,\quad x_0=\rho/\beta,\quad
  A=\sqrt B/Z.
 \]
 In state $i$ put
 \[
  h_i=(ZG^i-1)/(B-1),\quad M_i=T^i,\quad
- U=\max_i G^i/h_i .
+ U_G=\max_i G^i/h_i .
 \]
 A phase starts in state zero. At a probe order the unit slot mass $\mu$
 by decreasing surplus at $y$, using a fixed tie order. Split $[0,h_i]$
@@ -46,19 +44,19 @@ Pass the maximum of $t$ and the surplus at $w$. A strict increase
 assigns the pivot to the slot at $w$, with its level and historical price.
 These ranks, measures and transitions occur only in the analysis.
 
-For $J\sim\mathrm{Bin}(q,W)$ put
+For $X\sim\mathrm{Bin}(q,W)$ put
 \[
- C=\max_{0\le z<q}\frac{qb'W-z}{\mathbb E(J-z)_+}.
+ C=\max_{0\le z<q}\frac{qb'W-z}{\mathbb E(X-z)_+}.
 \]
-Use either independent boosted slots with density cap $D=(b')^q$,
-or the upper-count construction of Section~\ref{sec:transport} with cap $D=C$ when $C<(b')^q$.
+Use either independent boosted slots with density cap $D'=(b')^q$,
+or the upper-count construction of Lemma~\ref{pr:tuple} with cap $D'=C$ when $C<(b')^q$.
 The checker uses the latter when its intervals strictly separate the
 two numbers in that order. Put
-$\lambda=\min(x_0/(b')^q, ox_0/(M_jD))$.
+$\lambda=\min(x_0/(b')^q, ox_0/(M_jD'))$.
 Here density is with respect to the preboost product.
 Both laws hit any set of child mass $z$ with probability at least
-$H(z)=1-(1-z)^q$ by the cellwise tuple lemma of Section~\ref{sec:transport}. At
-$W$ the second construction fills the upper counts of $J$ in descending
+$H(z)=1-(1-z)^q$ by the tuple lemma (Lemma~\ref{pr:tuple}). At
+$W$ the second construction fills the upper counts of $X$ in descending
 order under density cap $C$ until total mass one. Its mean is $qb'W$
 and its count is below the boosted binomial in convex order. Thin to
 $w$ with probability $w/W$ and sample uniformly in each stratum in
@@ -66,25 +64,25 @@ the old mass. Binomial thinning preserves convex order, giving
 the hit guarantee, including split slots. At phase entry
 the local law is the product. In any state its reference mass is $M_i$.
 
-\subsection{Universal and execution-dependent measures}
-Use the nominal reserve in the domination lemma of Section~\ref{sec:transport}.
+\subsection{Universal and execution-dependent measures}\label{app:env-measures}
+Use the nominal reserve in the accounting of Lemma~\ref{pr:accounting}.
 At offset $\ell\ge1$ reserve $I_\ell=ox_0^\ell$ times
 $\mu^{\otimes q}$ for an inherited pivot. For a pivot born $k$ edges
 ahead, $0\le k<\ell$, use that product times $\mu_e$ for its identity
 and coefficient
 \[
  P^i_{\ell,0}=I_\ell F/h_i,\qquad
- P^i_{\ell,k}=I_\ell F\beta^k U/G^i\quad(k\ge1).
+ P^i_{\ell,k}=I_\ell F\beta^k U_G/G^i\quad(k\ge1).
 \]
 Birth at $k=0$ occurs on the current probe. The nominal deep total is
-$R_i^*=ox_0(1+F/h_i+FU G^{-i}\rho/(1-\rho))/(1-x_0)$.
+$R_i^*=ox_0(1+F/h_i+FU_G G^{-i}\rho/(1-\rho))/(1-x_0)$.
 For each probe choose a subprobability $\pi$ on the ranks in $[0,h_i]$
 of density at most $F/h_i$. Transfer a child's reference with
 multiplier $\lambda\,d\pi$. On inherited tuples the boost costs at
 most $(b')^q$. A future pivot costs at most one extra $b'$. On current
 birth the rank interval has $\pi$-mass at most $F\mu_e/h_i$.
 The nominal reserve covers the transfer, since
-$\lambda(b')^q\le x_0$, $\lambda M_jD\le ox_0$ and
+$\lambda(b')^q\le x_0$, $\lambda M_jD'\le ox_0$ and
 $x_0 b' P^j_{\ell-1,k}\le P^i_{\ell,k+1}$. These comparisons hold
 on the true descriptors, separately for each birth level.
 
@@ -114,11 +112,11 @@ transfers to identities gives the required finite measures, since
 integrating a multiplier over a split slot gives its new mass. Within a
 component the true expert attached to the slots and pivot descriptor
 is the same account across probes, evaluated with the historical prices
-of that probe, as in Section~\ref{sec:history}. Taking a maximum before projecting
+of that probe, as in Definition~\ref{ex:true} and the remark after it. Taking a maximum before projecting
 still dominates every projected transfer. This argument needs no
 independence between orderings on different probes.
 
-\subsection{Six bounds on the envelope mass}
+\subsection{Six bounds on the envelope mass}\label{app:env-mass}
 Normalize each component by its nominal coefficient. At offsets
 $\ell\ge2$ the cases are inherited tuple ($0$), current birth ($1$),
 future birth at $k=1$ ($2$), and future birth at $k\ge2$ ($3$). Cases
@@ -132,13 +130,13 @@ integrand. In cases $0$ through $3$ use
 \[
  d_z=\frac{\lambda(b')^q}{x_0}
  \left(\frac{1/b'-u}{1-u}\right)^{a-z}
- \begin{cases}G^j/(h_j U)&\text{case }2,\\1&\text{otherwise.}\end{cases}
+ \begin{cases}G^j/(h_j U_G)&\text{case }2,\\1&\text{otherwise.}\end{cases}
 \]
 The non-top multiplier divided by $b'$ decreases with $w$. In
 the two future cases the extra top multiplier on the pivot cancels
 against $\beta G^{j-i}$ in the coefficient ratio. The first future
 edge from an immediate-birth coefficient leaves the factor
-$G^j/(h_jU)$. For cases $4,5$ use $d_z=\lambda M_j d'_z/(ox_0)$,
+$G^j/(h_jU_G)$. For cases $4,5$ use $d_z=\lambda M_j d'_z/(ox_0)$,
 where $d'_z=(b')^z((1-b'u)/(1-u))^{q-z}$ for independent slots.
 For the upper-count law let $v_t$ denote its density at count $t$
 at the right endpoint $W$. Use
@@ -200,21 +198,21 @@ Use upper coefficients $a_\ell$ for the resulting masses at each offset:
 \begin{split}
 a_1&=ox_0(E_4+FE_5/h_i),\\
 a_\ell&=ox_0^\ell\left(E_0+FE_1/h_i+
- FU G^{-i}\big(\beta E_2+\textstyle\sum_{k=2}^{\ell-1}\beta^k E_3\big)\right)
+ FU_G G^{-i}\big(\beta E_2+\textstyle\sum_{k=2}^{\ell-1}\beta^k E_3\big)\right)
  \quad(\ell\ge2).
 \end{split}
 \]
 Their sum is
 \[
  R=a_1+\frac{ox_0^2}{1-x_0}(E_0+FE_1/h_i)
- +\frac{ox_0FU G^{-i}\rho}{1-x_0}
+ +\frac{ox_0FU_G G^{-i}\rho}{1-x_0}
        \left(E_2+\frac{\rho E_3}{1-\rho}\right).
 \]
 These coefficients also cover a finite or truncated run.
 
 \subsection{Induction on failing calls}
 The score of a call is the integral of its log returns on its reference.
-Put $\kappa=10^{-3}$, $\nu=\log(1+10^{-12}\eta)$ and
+Put $\upsilon_{\rm m}=10^{-3}$, $\nu=\log(1+10^{-12}\eta)$ and
 $J_\ell=-\log s_\ell$. A local return has log at least $-L_0$,
 $L_0=-\log(1-s)$. For $1\le\ell\le5$ use
 \[
@@ -222,19 +220,19 @@ $L_0=-\log(1-s)$. For $1\le\ell\le5$ use
 \]
 This follows by multiplying $r$ child returns with the stated floor.
 At all $\ell\ge6$ use $L_\ell=-\log(1-S)$; an omitted return is one.
-Let $\bar L=\max_{\ell\ge0}[-\log(1-s_\ell)]$. Set
+Let $\bar{\mathcal L}=\max_{\ell\ge0}[-\log(1-s_\ell)]$ be the largest single-exit floor, as in Section~\ref{pr:analysis}. Set
 \[
  K_i=rM_i\nu+M_iJ_0+
           \sum_{\ell\ge1}a_\ell(rL_{\ell-1}+J_\ell).
 \]
 The sum from $\ell=7$ onward uses the residual mass
 $R-\sum_{\ell=1}^6 a_\ell$. On $(z,h_i]$ let $V_i(z)$ be the maximum
-integral of $\lambda(c_j-\kappa)$ over the allowed $\pi$.
+integral of $\lambda(c_j-\upsilon_{\rm m})$ over the allowed $\pi$.
 Writing $a=\log(1+\eta)$ and $u_0=-\log(1-\eta)$, the certificate gives
 \begin{align}
  c_i+K_i &<\frac r2\{ M_i[aH(z)-u_0(1-H(z))]+V_i(z)\}
                        &&(0\le z\le h_i),\label{eq:envelope-charge}\\
- c_i &>2(M_i+R_i^*)\bar L+\kappa .\label{eq:envelope-floor}
+ c_i &>2(M_i+R_i^*)\bar{\mathcal L}+\upsilon_{\rm m} .\label{eq:envelope-floor}
 \end{align}
 
 A call fails when its returned price has maximum surplus above $t$.
@@ -250,7 +248,7 @@ By induction each corresponding child supplies a failing charge.
 Shift the log at each offset by its floor loss to make it nonnegative.
 Domination by the parent reference then gives at least the integrated
 child credit, even if a smaller child reference was used. At an omitted
-offset the possible missing positive score costs at most $\kappa$ per
+offset the possible missing positive score costs at most $\upsilon_{\rm m}$ per
 child as justified below. Undoing the shifts costs at most
 $\sum a_\ell L_{\ell-1}$ per probe. For $z\ge h_i$ the endpoint local
 bound suffices. At a probe with $d^*\le t$ a winning slot has
@@ -269,8 +267,8 @@ on that much weight its signed posted price is at most the signed
 median, and thresholds only increase. It therefore receives $b'$ there
 and at least $b'/B$ elsewhere. In each phase the $G^{j-i}$ telescope
 from state zero to a nonnegative final state. Initial uniform mass
-$1/(2n)$ would grow by at least the product of the $A$'s, chosen
-$\ge4n$. This contradicts unit total mass. In particular a failing probe
+$1/(2N)$ would grow by at least the product of the $A$'s, chosen
+$\ge4N$. This contradicts unit total mass. In particular a failing probe
 with $z<h_i$ cannot invoke a failing terminal leaf.
 
 \paragraph{Finite verification.} The checker \path{certificates/transport/envelopes/check.py} tests boost admissibility by exact fractions
@@ -290,6 +288,6 @@ the available portions. Since $H$ is concave, the endpoint tests prove
 
 
 \paragraph{A common reference at a boundary.}
-For the absolute cutoff work on the finite descriptor atoms. At each deep offset first project the lifted envelope to these atoms. For each probe this projection dominates the projected transfer of the capped child, since projection preserves measure inequalities. Independently, the atomwise cap from (D) in Section~\ref{sec:transport} dominates that same transfer: on a specified atom the child cap is multiplied by at most $x_0/(b')^q$ and integrated against rank mass at most one. Use the smaller of the projected envelope and the parent cap on each atom. It still dominates every required transfer, and its offset mass satisfies all the envelope estimates above. This induction leaves the local and first-offset charges unchanged. The shifted returns integrated in the charge proof are nonnegative, and the floor and exit expenses only decrease with the mass bounds.
+For the absolute cap we work on the finite set of descriptor atoms. At each deep offset first project the lifted envelope to these atoms. For each probe this projection dominates the projected transfer of the capped child, since projection preserves measure inequalities. Independently, the atomwise cap of Section~\ref{pr:join} dominates that same transfer: on a specified atom the child cap is multiplied by at most $x_0/(b')^q$ and integrated against rank mass at most one. Use the smaller of the projected envelope and the parent cap on each atom. It still dominates every required transfer, and its offset mass satisfies all the envelope estimates above. This induction leaves the local and first-offset charges unchanged. The shifted returns integrated in the charge proof are nonnegative, and the floor and exit expenses only decrease with the mass bounds.
 
-At a lower entry use its capped nominal reference, including its incoming local law, on every repetition. Its mass is at most $U_0=M_i+R_i^*$. Replacing the envelope on a failing trial by this reference costs at most $U_0\bar L$ by the exit floors; on any trial the nominal score is at least $-U_0\bar L$. Inequality~\eqref{eq:envelope-floor} leaves a positive gap. The boundary proof in Section~\ref{sec:transport} now applies with the least floor among the finitely many return fractions. Transporting the extra lower reference across upper levels uses the nominal reserve, so its mass and both cutoff estimates in that section are unchanged as upper bounds. At the first level the same gap applies across root trials.
+At a lower entry use its capped nominal reference, including its incoming local law, on every repetition. Its mass is at most the quantity $U_{\rm low}$ of Lemma~\ref{pr:concat}(c): $M_0+R_0^*$ plus, if another run follows, the transported reserves of the boundary below. Replacing the envelope on a failing trial by this reference costs at most $U_{\rm low}\bar{\mathcal L}$ by the exit floors; on any trial the nominal score is at least $-U_{\rm low}\bar{\mathcal L}$. Inequality~\eqref{eq:envelope-floor}, strengthened by the choice of $\theta$ at the boundary below, leaves a positive gap. The boundary argument of Lemma~\ref{pr:concat} now applies with the least floor among the finitely many return fractions. Transporting the extra lower reference across upper levels uses the nominal reserve, so its mass and both cutoff estimates in that section are unchanged as upper bounds. At the first level the same gap applies across root trials.

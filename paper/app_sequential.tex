@@ -1,0 +1,60 @@
+% Appendix: a fixed number of sequential tapes.
+% Label prefix: aq:
+\section{A fixed number of sequential tapes}\label{aq:section}
+
+The linear-programming implementation keeps, at each of the
+$O(\log(N+2))$ activation depths, a constant number of logical
+sequential tapes, together with shared work tapes and temporary lists.
+This appendix gives the uniform simulation used to interleave them on a
+constant number of physical tapes, and records the cost of sorting.
+
+\begin{lemma}[Tape simulation and sorting]\label{aq:tapes}
+\begin{enumerate}[label=(\alph*)]
+\item A computation that performs $T'$ operations on $k$ logical
+sequential tapes, each holding records of a bounded number of scalars
+and short fields and each of length polynomial in $N$, can be simulated
+on a constant number of physical tapes in $\softO(kT')$ operations,
+where $\softO$ hides powers of $\log(T'+N+2)$.
+\item A list of $n$ such records stored on a tape can be sorted by a key
+computed from each record in $O(1)$ operations, in $O(n\log(n+2))$
+operations on three tapes.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For (a), represent each logical tape head by a current record and two
+stacks for the two sides, supplying blanks when a side is empty. A move
+of the head is a pop from one stack and a push onto the other. For $k$
+stacks arrange storage on one physical tape in bands of levels
+$i=0,1,\ldots$, with room in band $i$ for each stack for a constant
+number of consecutive runs of $2^i$ records. Within a stack, small
+levels hold the records nearest its top. Keep one to three runs per
+level below the last occupied level, and at most three at the last. A
+push or a pop changes the number of runs at level zero by one. When a
+level reaches four runs, join its bottom two runs and push that run to
+the next level, leaving two. When a level becomes empty while higher
+levels are occupied, pop one run from the next level and split it into
+two runs, in order. Empty top levels need no repair. These steps only
+move and copy records. A carry or refill between levels $i$ and $i+1$
+costs $O(k2^{i+1})$ sequential steps apart from short control: scan from
+the origin through these bands, using a work tape for the copies, and
+return. Newly used bands are initialized within the same budget. A short
+table records the last occupied level of each stack.
+
+Between two transfers from level $i$ that request a change at level
+$i+1$, there have been at least two unit changes at level $i$, since a
+transfer leaves two runs there. The first transfer also needs at least
+two changes, starting from empty stacks: an overflow needs four runs, and
+a refill requires that a higher level was supplied earlier. By
+induction over the levels, $T'$ elementary stack changes produce at most
+$T'/2^{i+1}$ transfer requests at level $i$, summed over all stacks. Each
+costs $O(k2^{i+1})$, and there are $O(\log(T'+2))$ levels, so the total is
+$O(kT'\log(T'+2))$. Initial writes count as pushes. Scans of the short
+table and the assembly of a record field by field cost polylogarithmic
+work per step. Contents discarded at the end of an epoch are cleared by
+popping, which is charged to their insertion.
+
+For (b), use merge sort with runs of doubling length, distributing runs
+alternately to two tapes and merging them back. Each of the
+$\lceil\log_2(n+1)\rceil$ passes reads and writes every record once and
+computes $O(1)$ keys per comparison.
+\end{proof}

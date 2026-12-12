@@ -1,0 +1,347 @@
+% Appendix to the signed rank weights section. Label prefix as:.
+\providecommand{\Bin}{\operatorname{Bin}}
+
+\section{Envelopes and certificates for the signed rows}\label{as:section}
+
+This appendix proves Lemmas~\ref{sg:nominal} and~\ref{sg:envelope} and
+describes the three exact certificates for the signed rows. Notation is that
+of Section~\ref{sg:sec-rows}. The construction follows
+Appendix~\ref{app:envelopes}; the differences are the rates, which enter the
+coefficients of the local transfers, and the strict boosts of rule (B).
+
+\subsection{Nominal references and executed envelopes}\label{as:envelopes}
+
+\paragraph{Lifted positions.}
+Within one call in state $i$ we represent slot draws by points of $(0,1]$. Fix
+a copy of $(0,1]$ in which slot $s$ owns an interval of length $\mu_s$. On each
+probe the layout by decreasing $d_s(Y)$ translates every slot interval to its
+position in that probe's order, so a point has a rank position on every probe
+and the uniform law is preserved. A tuple is a vector of $q$ independent
+uniform points, and a pivot not yet born is one further independent point. A
+measure on these points with density $\Psi$ projects to a measure on slot
+tuples, with density the conditional expectation of $\Psi$ given the slots.
+Since a conditional expectation of a maximum is at least the maximum of the
+conditional expectations, the projection of a pointwise maximum of lifted
+densities dominates each projected density. The mass is unchanged by
+projection.
+
+At a rank $w$ in band $j$ of a probe, the child law $\mu'$ has lifted density
+$b=b_{ij}$ on the boosted points and $(1-ba_0)/(1-a_0)$ elsewhere. Divided by $b$,
+the factor of a point is $1$ on the boosted part and
+$T'=(1/b-a_0)/(1-a_0)$ elsewhere. With full boosts $a_0=w$, the boosted part is
+$(0,w]$ in the probe's order, and $T'\le T_{ij}$ because $(1/b-w)/(1-w)$
+decreases in $w$ and $w\ge u_{ij}$. With strict boosts $a_0\le w$.
+
+\paragraph{Nominal coefficients.}
+The nominal deep reference of a call in state $i$ consists of the following
+components, each a product of independent draws from $\mu$ times a constant.
+At offset $\ell\ge1$ there is an inherited component on $q$ draws, and for each
+$0\le k<\ell$ a component with one additional draw for a pivot born $k$ edges
+ahead. The coefficients are, for rule (L), with one component per rate,
+\[
+ o_\theta x_0^\ell\quad\text{(inherited)},\qquad
+ o_\theta x_0^\ell\,\frac{\bar f}{g_i}\cdot\begin{cases}F^*_i,&k=0,\\ \beta^k,&k\ge1,\end{cases}
+ \qquad (o_1\text{ for rate }1,\ o_\chi\text{ for rate }\chi),
+\]
+and for rule (B)
+\[
+ x_0^\ell\cdot\begin{cases}O_i,&\ell=1,\\ o,&\ell\ge2\end{cases}
+ \quad\text{(inherited)},\qquad
+ x_0^\ell\beta^k\frac{\bar f}{g_i}\cdot
+ \begin{cases}D_i^*,&k=0,\ \ell=1,\\ o',&k\ge1,\ \ell=k+1,\\ o,&\ell\ge k+2.\end{cases}
+\]
+
+\begin{proof}[Proof of Lemma~\ref{sg:nominal}]
+\emph{Mass.} For rule (L) the masses sum, using $F^*_i\le1$ and
+$\sum_{\ell>k}x_0^\ell\beta^k=x_0\rho^k/(1-x_0)$, to at most
+$o\frac{x_0}{1-x_0}\big(1+\frac{\bar f}{g_i}(1+\frac\rho{1-\rho})\big)=R_i^*$. For rule
+(B), $D_i^*\le O_i\le o$ and $o'\le o$ since $F_{ij}\le1$, and the same sums
+give $R_i^*$. At a fixed offset $\ell$ every coefficient is at most $o\rho^\ell$
+for the inherited component and at most $o\rho^\ell\bar f/g_i\le o\bar f\rho^\ell$
+for each of the $\ell$ birth components, since $x_0^\ell\beta^k=\rho^\ell\beta^{k-\ell}
+\le\rho^\ell$ for $k<\ell$ and $g_i\ge1$. Hence the mass at offset $\ell$ is at
+most $o(1+\ell\bar f)\rho^\ell\le o(1+\bar f)(1+\ell)\rho^\ell$. Each component
+is by construction a constant times a product of $q$ or $q+1$ independent draws.
+
+\emph{Local transfers.} Consider the child's local reference $\sigma_j$ after a
+transfer at rank $w$. Relative to the parent's product, the child tuple law has
+lifted density $b^{\#\text{boosted}}\prod_{\text{unboosted}}(1-ba_0)/(1-a_0)$, and
+$\sigma_j$ has the additional density $M_j/\theta_e$. Multiplying by
+$\lambda_{ij}=x_0/b^q$ gives $x_0(M_j/\theta_e)\prod_{\text{unboosted}}T'$. Under
+rule (L) the rate is $\chi$ exactly when all $q$ points are boosted, and then
+the density is $x_0M_j/\chi\le x_0o_\chi$; otherwise at least one point is
+unboosted and the density is at most $x_0M_jT_{ij}\le x_0o_1$. Under rule (B)
+the marks are the boosted points by Lemma~\ref{sg:bands}; with $k$ marks the
+density is at most $x_0M_jb^{k-q}/\theta_k=x_0m_{ijk}\le x_0O_i$, since unboosted
+factors are at most one before division by $b$. Integration against $\pi$,
+which has mass at most one, preserves these bounds for inherited thresholds.
+If the transfer creates a pivot, the child experts carry the slot at rank $w$
+as pivot. Lift this slot to an independent point whose rank position is $w$.
+The density of $\pi$ is at most $f_{ij}=F_{ij}\bar f/g_i$, which gives the factor
+$F_i^*\bar f/g_i$ under rule (L) and the coefficient $D_i^*\bar f/g_i$ under rule (B).
+
+\emph{Deep transfers.} A child nominal component at offset $\ell-1$ has a
+constant density with respect to the child's product law. Each of its points
+costs at most $b$ relative to the parent's product, since the unboosted
+multiplier is at most one. For $q$ points this cancels against $\lambda_{ij}$ and
+leaves the factor $x_0$. A component with an unborn pivot has $q+1$ points and
+leaves $x_0b$, and $b\bar f/g_j=\beta \bar f/g_i$. Thus the child's coefficient
+$o_\theta x_0^{\ell-1}(\bar f/g_j)\cdot(F^*_j$ or $\beta^{k-1})$ becomes at most
+$o_\theta x_0^\ell(\bar f/g_i)\beta^k$ with $F^*_j\le1$, and the child's inherited
+coefficient becomes $o_\theta x_0^\ell$. A pivot born at this probe for a deep
+component adds the rank density $f_{ij}\le F^*_i\bar f/g_i$. For rule (B) the same
+computation maps the child's coefficients $O_j\le o$, $D^*_j\le o'$ and $o$ to
+the listed parent coefficients. All bounds hold uniformly in $j$ and $w$,
+which proves domination for every allowed $\pi$, also when $\pi$ depends on the
+probe outcome.
+\end{proof}
+
+\paragraph{Eight lists.}
+For a state $i$ and each band $j$ write $u=u_{ij}$, $\bar w=\bar w_{ij}$, $f=f_{ij}$,
+$T=T_{ij}$, and for $a\in\{q,q+1\}$ and $0\le k\le a$
+\[
+ \tau=T^{a-k},\qquad m=\int_u^{\bar w}\Pr\big(\Bin(a,w)=k\big)\,dw .
+\]
+For rule (B) put also $H^*_k=\max_{0\le l\le k}m_{ijl}$. Each list collects one
+(height, mass) pair for every band and every count. The heights are bounds on
+normalized lifted densities, and $k$ counts points below the rank.
+
+Each list bounds the executed mass of one kind of deep component, listed in
+the last column of the table below. A component carried from a child is a
+lifted density on $q$ points, or on $q+1$ points if a pivot is not yet born,
+and on a given probe its height depends only on the band of the transferred
+rank and on how many of the points lie below that rank, that is, are boosted
+under full boosts. Under strict boosts this description holds after the
+refinement in the proof of Lemma~\ref{sg:envelope}, which replaces the boosted
+set by the initial interval $(0,w]$ without decreasing the bound.
+The mass of the band and the binomial law of this count give the mass $m$
+attached to each height; a present birth places the pivot at the transferred
+rank, so its rank density $f$ enters the height instead of the mass. The two
+rate rules need different lists because the rate divides the local density in
+different ways: under rule (L) only the all-boosted event is divided by $\chi$,
+which separates lists 6 and 7 from lists 4 and 5, while under rule (B) the
+local density depends on the number of marks through $m_{ijk}$, and the offsets
+$\ell=1,2$ carry the separate coefficients $O_i$, $D^*_i$ and $o'$ of the
+nominal reference.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.12}
+\small
+\begin{tabular}{cclll}
+\toprule
+list&$a$&rule (L)&rule (B)&component\\
+\midrule
+0&$q$&$(\tau,mf)$&$(\tau O_j,mf)$&inherited, offset $\ge2$ (L) or $=2$ (B)\\
+1&$q$&$(\tau f,m)$&$(\tau fO_j,m)$&present birth, same offsets\\
+2&$q{+}1$&$(\tau F_j^*,mf)$&$(\tau D_j^*,mf)$&birth one edge ahead ((B): offset $2$ only)\\
+3&$q{+}1$&$(\tau,mf)$&$(\tau,mf)$&all other future births\\
+4&$q$&$(M_j\tau,mf)$, $k<q$&$(H^*_k,mf)$&local child, inherited\\
+5&$q$&$(M_j\tau f,m)$, $k<q$&$(fH^*_k,m)$&local child, present birth\\
+6&$q$&$(M_j/\chi,mf)$, $k=q$&$(\tau,mf)$&(L) local, all boosted; (B) inherited, offset $\ge3$\\
+7&$q$&$(M_jf/\chi,m)$, $k=q$&$(\tau f,m)$&(L) local, all boosted; (B) present birth, offset $\ge3$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For each list put
+\[
+ E_l=\min_{v\ge0}\Big(v+r\sum_{(\text{height},\,m')\in\text{list }l}m'(\text{height}-v)_+\Big).
+\]
+With $t_0=ox_0/(1-x_0)$ define
+\begin{align*}
+ R_i&=x_0\sum_{l=4}^7E_l+t_0x_0(E_0+E_1)
+     +\frac{ox_0\bar f\rho}{g_i(1-x_0)}\Big(E_2+\frac\rho{1-\rho}E_3\Big)
+     &&\text{(rule (L))},\\
+ R_i&=x_0(E_4+E_5)+x_0^2\big(E_0+E_1+t_0(E_6+E_7)\big)
+     &&\text{(rule (B))},\\
+ &\quad+\frac{x_0\bar f\rho}{g_i}\Big(E_2+E_3\Big[t_0+\frac\rho{1-\rho}(o'+t_0)\Big]\Big).
+\end{align*}
+
+\begin{proof}[Proof of Lemma~\ref{sg:envelope}]
+For each nominal deep component, take on the lifted space the pointwise maximum
+over the $r$ probes of the lifted densities of the transferred child nominal
+components, using on each probe the subprobability $\pi$ actually used there
+(zero on probes without transfer), and project. By the remarks on lifted
+positions this dominates each probe's transfer, hence also the transfers of
+the smaller executed child references. By Lemma~\ref{sg:nominal} it lies below
+the nominal component. It remains to bound its mass.
+
+Divide each component by a divisor that leaves in the heights the coefficient
+factors of the child. Under rule (L) divide by $x_0$ at offset one, by
+$o_\theta x_0^\ell$ for inherited and present-birth components, and additionally
+by $\beta^k\bar f/g_i$ for a pivot born $k\ge1$ edges ahead. Under rule (B) divide
+by $x_0$ for lists 4 and 5, by $x_0^2$ for lists 0 and 1 (the factor $O_j$ is in
+the heights), by $ox_0^\ell$ for lists 6 and 7 at offset $\ell\ge3$, by
+$x_0^2\beta\bar f/g_i$ for list 2 (the factor $D^*_j$ is in the heights), and for
+list 3 by $x_0^\ell\beta^k\bar f/g_i$ times the coefficient $o'$ or $o$ of the table.
+Summing the divisors over the offsets and birth levels gives the coefficients of
+the $E_l$ in $R_i$. Fix a component and a level $v\ge0$. For probe $p$ let
+$\Psi_p$ be its normalized lifted density. The maximum of $r$ numbers is at most
+$v$ plus the sum of their excesses over $v$, so the mass is at most
+$v+\sum_p\EE(\Psi_p-v)_+$. For components without present birth,
+$\Psi_p=\int\phi_w\,d\pi_p(w)$, where $\phi_w$ is the normalized density at rank
+$w$. Since $\pi_p$ has mass at most one, $(\int\phi_w\,d\pi_p-v)_+\le
+\int(\phi_w-v)_+\,d\pi_p$, and $d\pi_p\le f\,dw$ on each band; dropping the
+restriction to ranks above $z$ only increases the bound. For components with
+present birth the rank is the position of the pivot point, so $\Psi_p$ is at
+most $f\phi_w$ evaluated there, and the expectation over the pivot point is an
+integral $dw$ over the bands. Under the uniform law the number of points below
+rank $w$ is $\Bin(a,w)$. Each probe contributes the same form of bound, which
+gives the factor $r$.
+
+It remains to bound $\phi_w$ by the heights. Under full boosts each unboosted
+point contributes a factor at most $T$, which gives $\tau=T^{a-k}$ times the
+coefficient ratio. That ratio is $1$ in lists 0, 1, 3, it is $F^*_j\le1$ for the
+child's present-birth coefficient in list 2, and in the local lists it is
+$M_j$, divided by $\chi$ exactly when all $q$ points are boosted. Under strict
+boosts consider first lists 0, 1, 2, 3, 6, 7. Each point has normalized factor
+$X=1$ with probability $a_0$ and $X=T'$ otherwise, with mean $1/b$. Refine $X$
+by splitting the value $T'$ between $1$ and $(1/b-w)/(1-w)$ while preserving the
+conditional mean; this is possible since $(1/b-w)/(1-w)\le T'\le1$. The refined
+factor $X'$ equals one with probability $w$ and $(1/b-w)/(1-w)\le T$ otherwise.
+Doing this independently for the points, the product of the $X'$ has
+conditional mean the product of the $X$. Conditional Jensen for the convex
+function $x\mapsto(cx-v)_+$, $c\ge0$, shows that replacing $X$ by $X'$ does not
+decrease $\EE(\phi_w-v)_+$, and the refined law is the binomial one used in
+the lists. In the local lists 4 and 5 the density with $k$ marks is at most
+$m_{ijk}\le H^*_k$. The number of marks is $\Bin(q,a_0)$, which is
+stochastically below $\Bin(q,w)$, and $H^*$ is nondecreasing in $k$.
+
+Taking the least $v$ gives $E_l$ for each component. Summing over offsets and
+rates with $\beta x_0=\rho$ gives $R_i$. For rule (L) the inherited and
+present-birth components at offsets $\ell\ge2$ contribute
+$\sum_{\ell\ge2}ox_0^\ell=t_0x_0$ times $E_0+E_1$; births one edge ahead
+contribute $\sum_{\ell\ge2}ox_0^\ell\beta \bar f/g_i$ times $E_2$, and later births
+$\sum_{k\ge2}\sum_{\ell>k}ox_0^\ell\beta^k\bar f/g_i$ times $E_3$. For rule (B) offset
+two contributes $x_0^2(E_0+E_1)$ with $O_j$ in the heights, offsets $\ell\ge3$
+contribute $\sum_{\ell\ge3}ox_0^\ell=x_0^2t_0$ times $E_6+E_7$, the birth with
+$k=1,\ell=2$ contributes $x_0^2\beta \bar f/g_i=x_0\bar f\rho/g_i$ times $E_2$ with $D^*_j$
+in the height, and the remaining births contribute $x_0\bar f\rho/g_i$ times
+$t_0+\frac\rho{1-\rho}(o'+t_0)$ times $E_3$.
+\end{proof}
+
+\paragraph{The dual test for list rows.}
+For a list row in state $i$, with the profiles of Section~\ref{sg:sec-rows},
+the cells of Lemma~\ref{pr:charge-test} are the bands $j$, with
+\[
+ m_j=f_{ij}(\bar w_{ij}-u_{ij}),\quad d'_j=M_i\big(l_i(\bar w_{ij})-l_i(u_{ij})\big),\quad
+ c'_j=\lambda_{ij}\big((1-\alpha)\gamma_j-P_j\big),\quad
+ b'_j=\lambda_{ij}(1-2\alpha)\gamma_j ,
+\]
+and $L_i^*=M_il_i(h_i)$. The dual tests are
+\begin{equation}\label{as:dual}
+ L_i^*+v-\sum_j\Big[d'_j-\min\big(m_j,d'_j/b'_j\big)\,(c'_j-v)_+\Big]_+>\frac{\gamma_i}r
+ \qquad(v=0\ \text{and}\ v=c'_j\ \text{for every}\ j),
+\end{equation}
+and the cutoff test requires, when $D_0=\max_j(b'_j-c'_j)_+>0$, that the cells
+with $c'_j$ larger than every $c'$ of a cell with $b'>c'$, and with
+$M_iS(u_{ij})\ge D_0$, have total capacity $\sum m_j>1$. The smallest $u_{ij}$
+among those cells is then a valid cutoff.
+
+\subsection{The three certificates}\label{as:certificates}
+
+The certificates are in \path{certificates/signed_fp}, \path{certificates/signed_fp4}
+and \path{certificates/signed_lp}. Each consists of a checker \texttt{check.py}
+and a data file, uses only the Python standard library, and runs with
+assertions enabled, from the repository root, as
+\texttt{python3 -I certificates/<dir>/check.py}. All arithmetic is exact in
+rational numbers, with the decimals of the data read literally. Logarithms of
+$y\ge1$ are bounded by reducing to $[1,2]$ by powers of two and summing
+$2t^j/j$ over odd $j\le39$, $t=(y-1)/(y+1)$; the tail is between $0$ and
+$2t^{41}/(1-t^2)$, and $\log2$ is bounded the same way. The integral of
+$\Pr(\Bin(a,w)=k)$ from $0$ to $z$ is $\Pr(\Bin(a+1,z)>k)/(a+1)$. Each $E_l$ is
+computed at the height where $r$ times the cumulative mass in decreasing order
+of height reaches one, or at $v=0$ if it never does; this minimizes the
+piecewise linear objective, and any $v$ gives an upper bound. Polynomial sign
+conditions are checked in the Bernstein basis: nonnegative coefficients prove
+nonnegativity, and the coefficients on subintervals are obtained by repeated
+adjacent averaging (de Casteljau subdivision).
+
+\paragraph{The list rows $\mathsf S_6$, $\mathsf S_5$
+(\texttt{certificates/signed\_fp}).}
+The file \path{data} contains, for each arity, the parameters
+$q,K+1,r,B,\omega,\rho,\eta,\bar f,\alpha,\theta_{q-2},\theta_{q-1},\theta_q$, the roots,
+then $g_i$, $M_i$, $\gamma_i$ and the matrix $F_{ij}$. The checker
+\begin{itemize}[leftmargin=*]
+\item builds $w^\circ$ from the roots by Lemma~\ref{sg:shape}(b), checks positive
+normalization, $w^\circ_q=0$ and nonnegative prefix sums, that the ratios
+$\tau_j$ are nonincreasing and that $w^\circ_j=0$ implies $w^\circ_{j+1}=0$;
+\item checks $\eta\chi S_*<1$, the positivity condition
+$\eta\chi S_w^+<1$ for the perturbed weights,
+$\eta\zeta(S_*+1)/(1-\eta\chi S_*)<10^{-9}$, computes upper estimates $C_k$ and
+checks that they are nondecreasing, and computes the lower estimate $A_+$;
+\item checks that $B_0$ is nondecreasing and concave on $[0,h_K]$, $h_K<1$, that
+the polynomial \eqref{sg:tangent-pol} is nonnegative on $[0,1]$, and that each
+$\Lambda_k$ is nondecreasing on $[0,p_i]$;
+\item checks the band conditions of Section~\ref{sg:sec-rows}, computes the eight
+lists for rule (B), $R_i$, $R_i^*$ and the expense bound
+$P_i\ge M_i(\log r+r\eta\cdot10^{-12})+R_i(\log r+r\bar L_{\rm sg})+.002$ rounded up on
+the grid $10^{-19}$, and checks $\gamma_i/2-P_i>2(M_i+R_i^*)\bar L_{\rm sg}+.002$ and
+$\gamma_i/(2\cdot10^9)<.0005$;
+\item checks the cutoff test and \eqref{as:dual} at all seven test values in
+each state, and checks that $\log A_*/\log r$ exceeds the row rate given in
+Table~\ref{sg:tab-rows}.
+\end{itemize}
+It also checks the rates of the winner rows and the exponent lines of the
+fixed-point schedule. Output:
+\begin{verbatim}
+arity 6 tests 42 minimum slack times 10^6 >= 4939
+arity 5 tests 42 minimum slack times 10^6 >= 4978
+verified upper line 26.159 2.935
+verified upper line 26.264 2.301
+verified upper line 26.322 2.014
+verified upper line 24.731 3.605
+verified upper line 27.168 3.001
+\end{verbatim}
+The slack is $r$ times the margin in \eqref{as:dual}, minimized over test
+values and states.
+
+\paragraph{The median row $\mathsf S_4$ (\texttt{certificates/signed\_fp4}).}
+The file \path{bands} contains three blocks, for arities $6,5,4$, each with
+$q,K+1,r,B,\omega,\rho,\eta,\bar f,\chi$, the roots, then $g_i$, $M_i$, $c_i$ and
+$F_{ij}$. The fixed-point schedule uses only the block of arity four; the other
+two blocks and the final lines of output concern an alternative schedule and
+are not used. For each block the checker builds $w^\circ$ from the roots and
+the perturbed weights $w$ with $\zeta=10^{-10}$, computes $V_{w^\circ}$ by
+Lemma~\ref{sg:moment}(b) and $V'=(1-\zeta)V_{w^\circ}+\zeta$, checks
+$0<\eta\chi S_w\le\eta\chi S_w^+<1$, the band conditions and $0<p_i<1$, computes
+the eight lists for rule (L), $R_i$ and $R_i^*$, checks \eqref{sg:floor}, and
+checks \eqref{sg:credit} at $z=0$ and $z=\bar w_{ij}$ with the greedy allocation,
+with $K_i$ computed from the upper bound on $\log r$ and
+$\varepsilon_{\rm sg}=10^{-12}$. It checks the row rate. Output:
+\begin{verbatim}
+arity 6 tests 42 minimum slack times 10^6 >= 4888
+arity 5 tests 42 minimum slack times 10^6 >= 4975
+arity 4 tests 30 minimum slack times 10^6 >= 4977
+Power bound 27.421 2.516 verified
+Power bound 27.489 2.112 verified
+Power bound 27.550 1.806 verified
+Power bound 25.907 3.449 verified
+Power bound 27.770 3.001 verified
+\end{verbatim}
+
+\paragraph{The linear-programming row (\texttt{certificates/signed\_lp}).}
+The file \path{bands} contains $q,K+1,r,B,\omega,\rho,\eta,\bar f,\chi$, the weights
+$w$, then $g_i$, $M_i$, $c_i$ and $F_{ij}$. The checker verifies
+\eqref{sg:lp-prefix}; the Bernstein coefficients of $P_w$ on $[0,1/4]$ are
+positive and nonincreasing, which proves \eqref{sg:lp-shape} there. On $2048$
+equal pieces of $[0,1]$ it bounds the negative part of $P_w$ by that of its least
+coefficient, giving $\int|P_w|=1+2\int(P_w)_-\le1.001754$. It raises $P_w$ to
+degree eight, subtracts $9c_9(1-z)^8$, bounds the absolute value on each piece
+by the largest absolute coefficient, and checks that the cumulative sum stays
+below $\varphi(1-(1-a)^6)$ at every subdivision point $a$; between points the
+cumulative bound is linear and the right side is concave, which proves
+\eqref{sg:lp-approx}. It then checks $\bar w_{ij}\le1/4$ and the other band
+conditions, computes $V'=(s+\varphi)^2$ from Lemma~\ref{sg:moment}(b), checks
+$0<\eta\chi S<1$ with $S=S_w+\varphi$, the eight lists for rule (L),
+\eqref{sg:floor} and \eqref{sg:credit} with $\varepsilon_{\rm sg}=10^{-8}$, the
+bounds $\log A_*/\log r>.04407$ and $\log(\beta^7/\rho)/\log r>.836$ that give the
+row rate $\varpi=.04407$ and a slope $\hat\varpi>.836$. It also checks the
+parameter inequalities used by Lemma~\ref{pc:lp-signed} and the ledger of the
+linear-programming schedule. Output:
+\begin{verbatim}
+Upper bounds in millionths, integrated difference and negative excess 48125 1754
+arity 6 tests 42 minimum slack times 10^6 >= 4948
+Lower expansion sum 5000149019/5000000000
+Total exponent before logs at most 33.146
+\end{verbatim}

@@ -9,83 +9,84 @@ checkers that verify the numerical parameter certificates used in the proofs.
 
 ## Main results
 
-OpenAI's November 2026 framework shows that linear programming is strongly
-polynomial and that fixed points of maximum-norm contractions can be computed
-in polynomial time, but it does not give the degrees of those polynomials. A
-direct accounting with OpenAI's original parameters gives a linear-programming
-bound of degree in the hundreds. This paper gives explicit bounds:
-
-- **Linear programming.** For $m$ inequalities and $n$ variables:
-
-  $$O\big((m+1)^{60.71} + (m+n+2)^{9}\big)$$
-
-  charged operations. The output is an exact certificate of optimality,
-  unboundedness, or infeasibility, and the rational numbers involved have
-  polynomially bounded heights.
+OpenAI's November 2026 framework shows that fixed points of maximum-norm
+contractions can be computed in polynomial time and that linear programming is
+strongly polynomial, but it does not give the degrees of those polynomials.
+This paper gives explicit bounds:
 
 - **Maximum-norm contractions.** In dimension $d$, with gap at least $2^{-b}$
   and requested location error $2^{-k}$, let
   $L = 2 + b + k + \lceil \log_2(d+2) \rceil$. The external bit work, including
   oracle communication, is
 
-  $$O\Big(\min\big\\{\, d^{29.67} L^{27.88},\ L\,(d+L)^{39.967} \,\big\\}\Big)$$
+  $$O\Big(\min\big\\{d^{26.159}L^{2.935},\ d^{26.322}L^{2.014}\big\\} + \min\big\\{d^{24.731}L^{3.605},\ d^{27.168}L^{3.001}\big\\}\Big)$$
 
   The map's own evaluation work is extra. For polylogarithmic $L$, the
-  dimension exponent is $29.67$ up to logarithmic factors. For $L = \Theta(d)$,
-  the total degree is $40.967$.
+  dimension exponent is $26.159$ up to logarithmic factors. For $L = \Theta(d)$,
+  the total degree is $28.336$.
+
+- **Linear programming.** For $m$ inequalities and $n$ variables:
+
+  $$O\big((m+1)^{33.15} + (m+n+2)^{9}\big)$$
+
+  charged operations in the arithmetic model. The output is an exact
+  certificate of optimality, unboundedness, or infeasibility, and the rational
+  numbers involved have polynomially bounded heights. Appendix E of the paper
+  explains why the bound is stated in this model.
 
 The paper also explains the polynomial consequences for simple stochastic,
 mean-payoff and parity games, and for the related problems identified by
 Soleymani and Farina.
+
+The initial version (December 8, 2026) gave $d^{29.67}$ and total degree
+$40.967$ for contractions and $(m+1)^{60.71}$ for linear programming. Its
+certificates remain in `certificates/transport/` (see below).
 
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
 | [`explicit_lp_fixedpoints.pdf`](explicit_lp_fixedpoints.pdf) | Compiled paper |
-| [`paper/`](paper) | LaTeX source (`main.tex` plus appendix files) and bibliography |
-| [`certificates/transport/`](certificates/transport) | Parameter rows, recursion schedules, and exact checkers |
+| [`paper/`](paper) | LaTeX source (`main.tex` plus section and appendix files) and bibliography |
+| [`certificates/`](certificates) | Parameter data and exact-arithmetic checkers |
 
-The checkers in `certificates/transport/`:
+The checkers:
 
 | File | What it checks |
 | --- | --- |
-| `check.py` | The original parameter rows (`adaptive_rows`) and the two single-root schedules (`fp_schedule`, `lp_schedule`), with exact rational arithmetic |
-| `rank_check.py` | The adaptive suffix measure certificate for each parameter row; `check.py` uses it |
-| `envelopes/check.py` | The additional rows in `envelopes/rows` with their policies, using outward-rounded interval arithmetic (`envelopes/intervals.py`) |
-| `suffix.py` | The grouped fixed-point schedule; it certifies the dimension exponent $D < 29.66622$ and the precision exponent $E < 27.875$ |
+| `certificates/lists/check.py` | The list rows of the recursive search (data in `lists/data`, `lists/policies`) |
+| `certificates/ordered/check.py` | The ordered winner row of arity six |
+| `certificates/signed_fp/check.py` | The signed rows for fixed points and their upper lines |
+| `certificates/signed_fp4/check.py` | The signed row of arity four for fixed points |
+| `certificates/signed_lp/check.py` | The signed row for linear programming; certifies the exponent $33.146$ before logarithmic factors |
+| `certificates/schedule/fp_exponent.py` | The fixed-point width schedule and its exponents |
+| `certificates/schedule/lp_exponent.py` | The linear-programming schedule; the exponent $33.146$ and the absorption of logarithmic factors below $33.15$ |
+| `certificates/transport/envelopes/check.py` | The median rows, with outward-rounded interval arithmetic |
+| `certificates/transport/check.py`, `suffix.py` | Certificates of the initial version (rows and schedules for $60.71$ and $29.67$) |
 
-The paper's "Exact finite verification" subsection and its appendices describe
-the file formats and what each check establishes. These are exact
-arithmetic checks, not formal proof verification.
+The paper's sections on exact verification and its appendices describe the
+file formats and what each check establishes. These are exact arithmetic
+checks, not formal proof verification.
 
 ## Reproducing the checks
 
 The checkers need only Python 3 and its standard library. We tested them
-with Python 3.15.
+with Python 3.15. From the repository root:
 
 ```sh
-make verify
+make verify      # checks of this version (about 40 s in total)
+make verify-v1   # checks of the initial version (about 10 s)
 ```
 
-This runs the following commands:
-
-```sh
-cd certificates/transport
-python3 check.py            # original rows and single-root schedules (~8 s)
-python3 envelopes/check.py  # additional rows (~17 s)
-python3 suffix.py           # grouped fixed-point schedule (<1 s)
-```
-
-On success, `check.py` prints `verified adaptive row …` for each row and then
-the schedule summaries. `envelopes/check.py` prints `Verified arity 3` through
-`Verified arity 6`. `suffix.py` ends with:
+`make verify` runs each checker in turn, for example
+`python3 -I certificates/signed_lp/check.py`, which ends with
 
 ```
-Certified D < 29.66622 and E < 27.875.
+Total exponent before logs at most 33.146
 ```
 
-A failed check raises an `AssertionError`.
+and `python3 -I certificates/schedule/lp_exponent.py`, which ends with
+`all checks passed`. A failed check raises an `AssertionError`.
 
 ## Building the paper
 

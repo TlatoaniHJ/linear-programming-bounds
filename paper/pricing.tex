@@ -1,0 +1,1968 @@
+% Section: Pricing the markets.
+% Label prefix: pc:
+\providecommand{\exshift}{\vartheta}
+\providecommand{\desc}{\mathfrak d}
+\providecommand{\Zr}{Z_R}
+\providecommand{\clip}{\operatorname{clip}}
+\providecommand{\tr}{\operatorname{tr}}
+\providecommand{\Bin}{\operatorname{Bin}}
+
+\section{Pricing the markets}\label{pc:sec}
+
+A probe must post its price before it learns the feedback. A winner probe
+also fixes its test price before the feedback; a signed probe may select its
+test price after the feedback, subject to the retention condition of
+Definition~\ref{sg:signed-contract}. This section gives the algorithms that make this choice and bounds
+their cost. There are four markets: winner types and signed types,
+each in the fixed-point model and in the linear-programming model.
+For winner types the requirement is the market
+contract~\eqref{ex:contract}; for signed types it is the signed contract of
+Definition~\ref{sg:signed-contract}. The weights handed to pricing are
+the pricing weights of Section~\ref{ex:blocks-sub}: virtual weights
+inside a block. Every factor that pricing applies to the experts is
+determined, in the sense of Definition~\ref{ex:cuts}, by a bounded
+number of cuts per axis; we state this in each lemma, since the
+restarts of Lemma~\ref{ex:restart} rely on it. The requirement that the
+posted price be fixed before the feedback is revealed follows the price
+selection rule of OpenAI~\cite{openai2026}.
+
+The section is organized as follows. Section~\ref{pc:tools-sub}
+collects the tools: a derandomized coloring, a deterministic matrix
+selection by trace powers, fast matrix multiplication, projected
+gradient ascent, and the regret of multiplicative weights. Section~\ref{pc:sparse-sub} uses the first
+two to replace a list of winner games by a much shorter list with
+nearly the same mean gain at every test price and every feedback.
+Section~\ref{pc:fpw-sub} prices the fixed-point winner types by an
+exact balanced assignment (Lemma~\ref{pc:fp-winner}).
+Section~\ref{pc:fps-sub} treats the fixed-point signed types, whose
+bids are not monotone for every expert. Monotonicity holds in
+expectation on every true reference, and a failed test of it is
+converted into a correction that raises the true log wealth
+(Lemma~\ref{pc:fp-signed}). Section~\ref{pc:scale-sub} prices a short
+list in the linear-programming model by a sequence of strongly monotone
+variational inequalities, solved with a volumetric cutting-plane
+method; this proves Lemma~\ref{pc:lp-winner}. Section~\ref{pc:lps-sub} treats the
+linear-programming signed type, where even the expected monotonicity
+used in Section~\ref{pc:fps-sub} fails. There we compare the signed market with a temporary winner
+market on nine slots and play the two against each other
+(Lemma~\ref{pc:lp-signed}). The proof of the cutting-plane lemma is
+in Section~\ref{pc:volume-sub}.
+
+Throughout, $N$ is the dimension of the price problem and
+$\mathbf e_s$, $\bot$, $f_s$, $\exshift$ and $\Zr$ are as in
+Section~\ref{ex:sec}. In the fixed-point sections $N=d$ and we write
+$L$ for $L_d$. Constants named in this section are fixed rationals
+depending only on the arity, the rule and the certified rows, except
+where their definition shows a dependence on $N$ or $L$, as for the
+search parameters of Section~\ref{pc:fps-sub}. Some of them are very
+large or very small, such as the number of rounds of a temporary
+market; none affects an exponent. They are always chosen in the order
+in which they are introduced.
+
+\subsection{Tools}\label{pc:tools-sub}
+
+\paragraph{A derandomized coloring.}
+The first tool chooses a coloring of indexed objects whose collision
+statistics are at most their expectation under a pairwise independent
+random coloring.
+
+\begin{lemma}[Coloring by conditional expectations]\label{pc:hash}
+Let polynomially many objects carry distinct binary indices of length
+$\beta$, and let a list of groups of objects be given, with no
+repetition inside a group. Write $l$ for the total size of the input,
+counting objects, groups and memberships. Let $H$ be a power of two
+of polynomial size. For a matrix $M$ over $\mathbb F_2$ with
+$\log_2H$ rows and $\beta+1$ columns, color the object with index $x$
+by $Mx'$, where $x'$ is $x$ with a one appended. Write $n_{gc}$ for
+the number of objects of color $c$ in group $g$, and $n_0$ for the
+number of objects of color zero. For given rationals
+$\alpha,\gamma,\beta_0$ of polynomial height, one can compute
+deterministically a matrix $M$ for which the statistic
+\[
+ \Sigma_1:=\sum_{g,c}n_{gc}^2
+ \qquad\text{or}\qquad
+ \Sigma_2:=\alpha\sum_g(n_{g0}-\gamma)^2+\beta_0n_0
+\]
+is at most its expectation for a uniformly random $M$. The work is
+$\softO(l)$, in the sequential exact-scalar model and in bit work.
+\end{lemma}
+
+\begin{proof}
+Two distinct extended indices $x',x''$ are nonzero and distinct, so
+they are linearly independent over $\mathbb F_2$. For uniform $M$ the
+pair $(Mx',Mx'')$ is therefore uniform on pairs of colors; the colors
+are pairwise independent and uniform. We fix the entries of $M$ one at
+a time, row by row, each time choosing the value of the next entry
+that does not increase the conditional expectation of the statistic.
+Since the conditional expectation before a choice is the average of
+the two values after it, the final statistic is at most the initial
+expectation. It remains to compute conditional expectations.
+
+Suppose rows $1,\ldots,r-1$ are fixed, the first $k$ entries of row
+$r$ are fixed, and the rest is uniform. For an object $x$ let its
+\emph{prefix} be its first $r-1$ color bits, its \emph{parity} the
+partial sum of row $r$ over the fixed columns, and its \emph{suffix}
+the part $\sigma_x$ of $x'$ in the unfixed columns of row $r$. The
+remaining $b:=\log_2H-r$ rows are uniform and independent of row $r$.
+For distinct $x,x''$, the colors agree with conditional probability
+$2^{-b}$ times the probability that the bits in row $r$ agree, if the
+prefixes agree, and zero otherwise. The bits in row $r$ agree with
+probability one or zero according to the parities if
+$\sigma_x=\sigma_{x''}$, and with probability $1/2$ otherwise, since
+then the difference of the two bits is the product of a uniform vector
+with the nonzero vector $\sigma_x+\sigma_{x''}$. Similarly an object
+has color zero with probability $2^{-b}$ times $\mathbf 1$[prefix zero]
+times the probability of a zero bit in row $r$, which is determined by
+the parity if $\sigma_x=0$ and is $1/2$ otherwise; two distinct objects
+both have color zero with probability $4^{-b}$ times $\mathbf 1$[both
+prefixes zero] times a factor that is $0$ or $1$ when both suffixes
+vanish or are equal, $1/2$ times a parity indicator when exactly one
+vanishes, and $1/4$ when they are distinct and nonzero.
+
+Expanding the squares, both statistics are sums over single objects
+and ordered pairs of distinct objects in a common group of these
+probabilities. Sort the memberships by group, prefix, suffix and
+parity. The number of ordered pairs with equal prefix, with equal
+prefix and suffix, and with equal prefix, suffix and parity follow from
+the class sizes; pairs with different suffixes are obtained by
+subtraction. The same counts with the zero-prefix and zero-suffix
+restrictions give $\Sigma_2$. Thus each trial value costs $\softO(l)$.
+There are $\log_2H\,(\beta+1)$ entries, a polylogarithmic number. All
+numbers are counts of polynomial size times powers of two of
+logarithmic length, times the given rationals.
+\end{proof}
+
+\paragraph{Selection by trace powers.}
+The second tool chooses a few matrices from a family whose average
+approximates the family mean in operator norm. A random choice of
+$O(\log p/\delta^2)$ matrices would do by a matrix Chernoff bound; we
+derandomize it with an even trace moment. The idea of choosing
+matchings by a deterministic potential of this kind goes back to
+Li and Vaughn~\cite{LiVaughn2026}.
+
+\begin{lemma}[Trace selection]\label{pc:trace}
+Let $X_1,\ldots,X_H$ be symmetric real matrices of order $p\ge1$ with
+$\sum_cX_c=0$ and $\|X_c\|_2\le2$ for all $c$. Put
+$k:=\lceil\log_2(2p)\rceil$. Starting from $P_0=0$, let
+$P_{t}=P_{t-1}+X_{c_t}$, where $c_t$ minimizes
+$\tr(P_{t-1}^{2k-1}X_c)$ over $c$, ties broken by index. Then
+$\|P_J\|_2\le4k\sqrt J$ for every $J\ge0$.
+\end{lemma}
+
+\begin{proof}
+Fix a step, write $P=P_{t-1}$ and $X=X_{c_t}$, and let
+$F(z)=\tr((P+zX)^{2k})$ for real $z$. Then
+$F'(0)=2k\tr(P^{2k-1}X)\le 2kH^{-1}\sum_c\tr(P^{2k-1}X_c)=0$ by the
+choice of $c_t$ and $\sum_cX_c=0$. Write $Y=P+zX$ and $m=2k-2$. The
+second derivative is
+\[
+ F''(z)=2k\sum_{j=0}^{m}\tr(XY^jXY^{m-j})
+       =2k\sum_{a,b}X_{ab}^2\sum_{j=0}^{m}\lambda_a^j\lambda_b^{m-j},
+\]
+where $\lambda_a$ are the eigenvalues of $Y$ and $X_{ab}$ the entries
+of $X$ in an orthonormal eigenbasis of $Y$. The inner sum is the
+divided difference of the increasing function $\lambda\mapsto
+\lambda^{2k-1}$ at $\lambda_a,\lambda_b$ (its derivative if they
+coincide), hence nonnegative, and $F$ is convex. By the weighted
+arithmetic--geometric mean inequality the inner sum is at most
+$(m+1)(|\lambda_a|^m+|\lambda_b|^m)/2$. Since each row of $X$ has
+squared Euclidean norm at most $\|X\|_2^2\le4$,
+\[
+ F''(z)\le 2k(2k-1)\cdot4\sum_a|\lambda_a|^{2k-2}
+       \le8k(2k-1)\,p^{1/k}F(z)^{1-1/k},
+\]
+by H\"older's inequality. If $F(1)>F(0)$, convexity gives
+$F\le F(1)$ on $[0,1]$, and Taylor's formula gives
+$F(1)\le F(0)+4k(2k-1)p^{1/k}F(1)^{1-1/k}$. With $A=F(0)^{1/k}$ and
+$B=F(1)^{1/k}\ge A$ we have $B^k-A^k\ge(B-A)B^{k-1}$, hence
+$B-A\le4k(2k-1)p^{1/k}\le16k^2$, using $p^{1/k}\le2$. The same bound
+holds trivially if $F(1)\le F(0)$. After $J$ steps
+$\tr(P_J^{2k})^{1/k}\le16k^2J$, and $\|P_J\|_2^2\le\tr(P_J^{2k})^{1/k}$.
+\end{proof}
+
+\paragraph{Matrix multiplication.}
+Alman and Vassilevska Williams~\cite{AlmanVW2021} proved $\omega<2.37286$.
+Put $\omega_0:=2.373$. Hence there are a fixed integer $b\ge2$ and a
+bilinear algorithm with rational coefficients of rank less than
+$b^{\omega_0}$ for multiplying $b\times b$ matrices. Applying it
+recursively to blocks, after padding to a power of $b$, multiplies two
+matrices of order $n$ with $O(n^{\omega_0})$ arithmetic operations. In
+the sequential model the linear combinations and block rearrangements
+at a node of order $n'$ take $\softO(n'^2)$ operations by sorting and
+copying (Lemma~\ref{aq:tapes}), and the recursion is traversed depth first. For inputs of
+polynomial height all intermediate numbers have polynomial height: the
+recursion has logarithmic depth and each level applies linear
+combinations with fixed rational coefficients. We use this only in the
+linear-programming model; in the bit model we use cubic
+multiplication.
+
+\paragraph{Projected gradient ascent.}
+The third tool is the regret bound of online gradient ascent on the
+cube~\cite{Zinkevich2003}, with an explicit rounding to a grid.
+
+\begin{lemma}[Projected ascent with rounding]\label{pc:ascent}
+Let $\delta>0$, let $g\ge0$ with $g=0$ or $1/g\in\Z$, and let
+$\mathcal R_g$ round each coordinate to a nearest multiple of $g$
+(the identity if $g=0$). Let $v_1\in[-1,1]^N$ lie on the grid, and
+let $a_1,a_2,\ldots\in\R^N$ be chosen adaptively, $a_j$ depending on
+$v_1,\ldots,v_j$, with $\|a_j\|_2\le\Lambda_a$. Put
+$v_{j+1}:=\mathcal R_g(\clip_{[-1,1]^N}(v_j+\delta a_j))$. Then for
+every $f\in[-1,1]^N$ and $L_a\ge1$,
+\[
+ \sum_{j=1}^{L_a}a_j^\top(f-v_j)\le
+ \frac{\|f-v_1\|_2^2}{2\delta}+\frac{\delta L_a\Lambda_a^2}{2}
+ +\frac{3L_aNg}{2\delta}.
+\]
+\end{lemma}
+
+\begin{proof}
+Clipping to the cube does not increase the distance to $f$. Rounding a
+coordinate $w\in[-1,1]$ to $v$ with $|v-w|\le g/2$ keeps it in
+$[-1,1]$, and $(v-f_i)^2-(w-f_i)^2=(v-w)^2+2(v-w)(w-f_i)\le
+g^2/4+2g\le3g$ for $g\le1$. Hence
+\[
+ \|v_{j+1}-f\|_2^2\le\|v_j+\delta a_j-f\|_2^2+3Ng
+ =\|v_j-f\|_2^2-2\delta a_j^\top(f-v_j)+\delta^2\|a_j\|_2^2+3Ng .
+\]
+Summing over $j$ and dividing by $2\delta$ gives the claim.
+\end{proof}
+
+\paragraph{Multiplicative weights.}
+The last tool is the standard regret bound for a learner that is
+priced in every round.
+
+\begin{lemma}[Regret of a priced learner]\label{pc:mw}
+Let $\mathcal B$ be a finite set, $0<\lambda\le1/2$ and $\varepsilon_1\ge0$.
+Start with unit weights on $\mathcal B$. In rounds $k=1,\ldots,J$ let
+$g^{(k)}:\mathcal B\to[-1,1]$ be functions whose mean under the
+normalized current weights is at most $\varepsilon_1$, and multiply
+the weight of $b$ by $1+\lambda g^{(k)}_b$. Then for every $b$,
+\[
+ \frac1J\sum_{k=1}^Jg^{(k)}_b\le
+ \frac{\log|\mathcal B|}{\lambda J}+\lambda+\varepsilon_1 .
+\]
+\end{lemma}
+
+\begin{proof}
+Each round multiplies the total weight by at most $1+\lambda\varepsilon_1$,
+so the final total is at most $|\mathcal B|e^{\lambda\varepsilon_1J}$.
+The final weight of $b$ is at least
+$\exp\sum_k(\lambda g^{(k)}_b-\lambda^2)$, by $\log(1+x)\ge x-x^2$ for
+$|x|\le1/2$. Comparing the two and dividing by $\lambda J$ proves the
+bound.
+\end{proof}
+
+\subsection{Simultaneous sparsification of winner games}\label{pc:sparse-sub}
+
+The pricing weights of a winner class are spread over
+$\softO(N^{q+1})$ descriptors and all their guesses. Quantile samples
+(Lemma~\ref{pc:samples}) and group partitions (Lemma~\ref{pc:labels})
+reduce them to a weighted list of $O(N^q)$ distinct \emph{games}, and
+Lemma~\ref{pc:sparsify} reduces such a list further. The reduction must hold for every test price and
+every feedback simultaneously, because the price is computed from the
+reduced list and the feedback is revealed afterwards.
+
+\begin{definition}[Winner games and lists]\label{pc:game}
+A \emph{winner game} of arity $q$ consists of a slot tuple
+$(s_1,\ldots,s_q)$, with $s_0:=\bot$, and a rational skew-symmetric
+matrix $(A_{ij})_{0\le i,j\le q}$. Its comparisons, the beating
+relation at $(y,f)$, and its payoff $G(y,f)$ are defined by
+Definitions~\ref{ex:descriptor} and~\ref{ex:winner-gain} with this
+matrix. A \emph{list} is a finite family of games with nonnegative
+weights of total one; its \emph{mean gain} at $(y,f)$ is the weighted
+mean of the payoffs. For a position pair $i>j$ and slots $a,b$, the
+\emph{group} $(i,j,a,b)$ of the list consists of its games with
+$s_i=a$ and $s_j=b$. The \emph{affine comparisons} of the list are the
+distinct functions $y\mapsto A_{ij}-(\mathbf e_{s_i}-\mathbf e_{s_j})^\top y$,
+counted up to sign.
+\end{definition}
+
+At a probe, every expert of a winner class is a winner game: its
+matrix is the comparison matrix of Definition~\ref{ex:descriptor} at
+the current historical price. A list approximates the normalized
+pricing weights when the two mean gains are close for every $(y,f)$.
+
+For the sparsification we write the payoff as a sum of products. A
+\emph{labelling} of a list assigns to every entry $A_{ij}$, $i>j$, of
+every game a label; unless said otherwise the label is the value
+$A_{ij}$ itself. A \emph{star rule} $\beta$ assigns to each game, each
+ordered pair of distinct positions $i,j$, and each pair $(y,f)$ a
+number $\beta_{ij}\in[0,1]$ that depends on the game only through its
+group for $\{i,j\}$ and the label of the entry on $\{i,j\}$. Its
+\emph{star sum} is
+\begin{equation}\label{pc:star-sum}
+ \Phi_\beta(y,f):=\sum_{i=0}^q(1+f_{s_i})\prod_{j\ne i}\beta_{ij}(y,f)
+ \in[0,2(q+1)] .
+\end{equation}
+For the indicators $\beta_{ij}=\mathbf 1_{\{i\text{ beats }j\}}$ this is
+$1+G(y,f)$ by~\eqref{ex:winner-payoff}. Other star rules are used in
+Section~\ref{pc:fpw-sub}.
+
+\begin{lemma}[Group partitions]\label{pc:labels}
+Let $\xi'\in(0,1]$ be rational and $d':=\lceil1/\xi'\rceil$. Given a
+weighted list of games of arity $q$, one can partition the real line,
+separately for every group, into at most $2d'-1$ intervals, called the
+\emph{labels} of the group, with the following properties. Each label
+is either a singleton $\{Q\}$, where $Q$ is an entry of the group, or
+an open interval, possibly unbounded, whose entries carry at most
+$\xi'$ times the mass of the group.
+\begin{enumerate}[label=(\alph*)]
+\item Assign to every group a real threshold. A label \emph{straddles}
+its threshold if its points do not all have the same sign relative to
+it. Then at most one label of each group straddles, and the total
+weight of the games having, on some axis, an entry in a straddling
+label is at most $\binom{q+1}2\xi'$.
+\item Replace every entry lying in an open label by the least entry of
+the group in that label, and complete by skew symmetry. Then every
+group has at most $2d'-1$ distinct values of each entry, the list has
+$O(N^2)$ affine comparisons, and the mean gain changes by at most
+$2\binom{q+1}2\xi'$ at every $(y,f)$.
+\end{enumerate}
+The work is that of sorting the entries of each group with their
+weights.
+\end{lemma}
+
+\begin{proof}
+Fix a position pair $i>j$ and a group of mass $m_g$. Sort its entries
+$A_{ij}$ with their weights. For $1\le l<d'$ let $Q_l$ be the least
+entry whose cumulative mass reaches $lm_g/d'$. The labels are the
+distinct singletons $\{Q_l\}$ and the nonempty open intervals between
+consecutive distinct values $Q_l$, including the two unbounded ones.
+The entries strictly between $Q_l$ and $Q_{l+1}$ have mass less than
+$(l+1)m_g/d'-lm_g/d'$, and the two unbounded intervals carry at most
+$m_g/d'\le\xi'm_g$ each. A singleton never straddles, and an open
+interval straddles only if it contains the threshold in its interior,
+so at most one label of a group straddles. Summing its mass over the
+groups of a position pair gives at most $\xi'$ times the total weight,
+and summing over the $\binom{q+1}2$ position pairs proves (a).
+
+For (b), fix $(y,f)$. In the group $(i,j,a,b)$ the comparison at
+$y+\exshift f$ is the sign of $A_{ij}-\theta$ with the common threshold
+$\theta=(\mathbf e_a-\mathbf e_b)^\top(y+\exshift f)$. If no label
+containing an entry of a game straddles its threshold, the replacement
+keeps every comparison sign of that game, hence its beating relation
+and its payoff. The other games change their payoff by at most two,
+and their weight is bounded by (a). The number of values per group is
+at most $(d'-1)+d'$. An affine comparison is determined by the two
+slots and the value, giving $O(N^2)$ of them.
+\end{proof}
+
+The lists that pricing starts from are built from the block
+representation of Section~\ref{hs:queries}, where fresh cells and
+fresh boxes are defined; the history directions of the axes are defined
+in Section~\ref{hs:records-sec}. Inside a block the pricing
+weights are the virtual weights; on every fresh box of a descriptor
+they are a common multiplier times the entry measure restricted to the
+box, a product over the axes of entry measures restricted to fresh
+cells (Lemma~\ref{hs:block-rep}). For an integer $k_{\rm qu}\ge1$ and a
+fresh cell of mass $m>0$, the \emph{quantile list} of the cell consists
+of the least integers $z$ whose entry mass up to $z$ within the cell
+reaches $(l-\frac12)m/k_{\rm qu}$, for $1\le l\le k_{\rm qu}$.
+
+\begin{lemma}[Quantile samples]\label{pc:samples}
+Let $k_{\rm qu}\ge1$. For every descriptor $\desc$ and every fresh box
+$F$ of positive mass, form the $k_{\rm qu}^{\binom{q+1}2}$ experts
+$(\desc,z)$ whose coordinate on each axis runs through the quantile
+list of the cell of $F$ on that axis, each with weight equal to the
+multiplier of $F$ times the mass of $F$ divided by
+$k_{\rm qu}^{\binom{q+1}2}$. Let $F'$ be a function on the experts of
+the class with $|F'|\le1$ such that, for every descriptor, $F'$ is
+determined by a partition of each of its axes into at most $C$
+intervals. Then the normalized means of $F'$ under the virtual weights
+and under these samples differ by at most $\binom{q+1}2C/k_{\rm qu}$.
+\end{lemma}
+
+\begin{proof}
+On a box both measures are products over the axes, with the same total
+mass. Fix an axis and a cell of mass $m$ with entry distribution
+function $\Psi$ within the cell. The quantile $z_l$ satisfies $z_l\le x$
+exactly when $\Psi(x)\ge(l-\frac12)m/k_{\rm qu}$, so the fraction of the
+list at most $x$ is within $1/(2k_{\rm qu})$ of $\Psi(x)/m$, for every
+integer $x$. The probability of an integer interval $[\alpha,\beta]$ is
+a difference of the values at $\beta$ and $\alpha-1$, so it changes by
+at most $1/k_{\rm qu}$, and the law of the interval containing the
+coordinate changes in $\ell_1$ by at most $C/k_{\rm qu}$. Replacing the
+axes one at a time, the joint law of the intervals changes by at most
+$\binom{q+1}2C/k_{\rm qu}$ in $\ell_1$ on every box, and $F'$ is a function
+of these intervals with absolute value at most one.
+\end{proof}
+
+Next we split each product in~\eqref{pc:star-sum} into two halves.
+For a central position $i$, the factors $\beta_{ij}$ for the other
+positions $j$ are divided between a left and a right side. A
+\emph{vertex} records the slots and entry values on its side, and the
+product over that side is a function of the vertex. We call a family
+of bipartite multigraphs on a common set of edges \emph{blocked with
+parameters $(s_0,D)$} if the vertex set of each family is partitioned
+into blocks of at most $s_0$ vertices, every edge joins two vertices of
+one block, and every vertex has degree at most $D$ in its family.
+
+\begin{lemma}[Simultaneous selection]\label{pc:select}
+Fix constants $m\ge1$, $C_p\ge1$ and $\varepsilon_2>0$. Let $\Omega$
+be a multiset of $L_{\rm o}$ edges forming $m$ bipartite families, blocked with
+parameters $(s_0,D)$, with $p$ vertices in total and $pD\le C_pL_{\rm o}$.
+One can compute a multiset $\Omega'\subseteq\Omega$ with
+$|\Omega'|=O(p\log^2(2p))$ and a probability vector $w'$ on it such
+that, for each family $\phi$ and all functions $u,v$ on its left and
+right vertices with $|u|\le2$ and $|v|\le1$,
+\[
+ \Bigl|\sum_{\omega\in\Omega'}w'_\omega\,u(\ell_\phi(\omega))v(r_\phi(\omega))
+ -\frac1{L_{\rm o}}\sum_{\omega\in\Omega}u(\ell_\phi(\omega))v(r_\phi(\omega))\Bigr|
+ \le\varepsilon_2 ,
+\]
+where $\ell_\phi(\omega)$ and $r_\phi(\omega)$ are the endpoints of
+$\omega$ in family $\phi$. Let $\mathsf M(s_0)$ be the cost of
+multiplying two matrices of order $s_0$ with entries of polylogarithmic
+length, and $n_{\rm bl}$ the number of blocks. The work is
+$\softO(L_{\rm o}+n_{\rm bl}\mathsf M(s_0)+n_{\rm bl}s_0^2)$, both in the
+sequential exact-scalar model and in bit work.
+\end{lemma}
+
+\begin{proof}
+Let $H$ be the power of two with $D\le H<2D$, and let $D_0$ be a large
+constant chosen below. Apply Lemma~\ref{pc:hash} to the objects
+$\Omega$, indexed by position in a fixed order, with one group for each
+vertex of each family, consisting of its incident edges, and the
+statistic $\Sigma_1$. A vertex of degree $d_v\le D\le H$ contributes
+expectation $d_v+d_v(d_v-1)/H\le2d_v$, so the computed coloring has
+$\Sigma_1\le4mL_{\rm o}$. Delete every edge that, in some family, is incident
+to a vertex with more than $D_0$ incident edges of its own color. The
+number of deleted edges is at most $\Sigma_1/D_0\le4mL_{\rm o}/D_0$. Let
+$\Omega_1$ be the survivors and $L_{\rm s}=|\Omega_1|$.
+
+For a color $c$ let $B_c$ be the symmetric matrix of order $p$ that is
+the direct sum, over all blocks of all families, of
+$\left(\begin{smallmatrix}0&M\\M^\top&0\end{smallmatrix}\right)$, where
+$M$ counts the surviving edges of color $c$ between left and right
+vertices of the block. Every row of $B_c$ has sum at most $D_0$, so
+$\|B_c\|_2\le D_0$. Let $\bar B=H^{-1}\sum_cB_c$ and
+$X_c=(B_c-\bar B)/D_0$. Then $\sum_cX_c=0$ and $\|X_c\|_2\le2$. Run
+Lemma~\ref{pc:trace} for
+$J=\lceil(256C_pkD_0m/\varepsilon_2)^2\rceil$ steps, with
+$k=\lceil\log_2(2p)\rceil$, and let $c_1,\ldots,c_J$ be the chosen
+colors. Then $\|J^{-1}\sum_tB_{c_t}-\bar B\|_2\le4kD_0/\sqrt J$.
+Let $\Omega'$ be the union of the color classes $c_t$, an edge
+counted once for each $t$, and give each occurrence the weight
+$H/(JL_{\rm s})$. In each family a color class has at most $D_0$ edges at
+every vertex, so $|\Omega'|\le JD_0p$.
+
+Fix a family and functions $u,v$, extended by zero to all vertices.
+Since every surviving edge has exactly one color, the survivors give
+\[
+ \frac1{L_{\rm s}}\sum_{\omega\in\Omega_1}u(\ell_\phi(\omega))v(r_\phi(\omega))
+ =\frac H{L_{\rm s}}u^\top\bar Bv,
+\]
+while the weighted selection gives $(H/(JL_{\rm s}))\sum_tu^\top B_{c_t}v$. Since
+$\|u\|_2\le2\sqrt p$ and $\|v\|_2\le\sqrt p$, their difference is at most
+\[
+ \frac H{L_{\rm s}}\|u\|_2\|v\|_2\frac{4kD_0}{\sqrt J}\le\frac{8pHkD_0}{L_{\rm s}\sqrt J}.
+\] Taking
+$u=v=1$ on one family shows that the total weight $m'$ of the selection
+satisfies $|m'-1|\le4pHkD_0/(L_{\rm s}\sqrt J)$. Let $w'$ be the normalized
+weights. Since $pH\le2C_pL_{\rm o}$ and $L_{\rm s}\ge L_{\rm o}/2$ for $D_0\ge8m$, these
+errors are at most $\varepsilon_2/(8m)$ by the choice of $J$, and
+normalization adds at most $2|m'-1|/m'\le\varepsilon_2/(2m)$. Deletion
+changes the normalized sum by at most $2\cdot2\cdot4m/D_0$. Choosing $D_0\ge64m/\varepsilon_2$
+gives the total bound $\varepsilon_2$.
+
+For the work, the coloring costs $\softO(L_{\rm o})$. In a selection step the
+matrix $P=\sum_tX_{c_t}$ is block diagonal with the blocks above; we
+compute $P^{2k-1}$ block by block with $O(\log p)$ products, and then
+$\tr(P^{2k-1}B_c)$ for all colors at once by adding the entries of
+$P^{2k-1}$ over the edges of each color; the term with $\bar B$ is
+common to all colors. All entries of $HD_0P$ are integers of absolute
+value $O(HD_0J)$, so the powers have polylogarithmic length. Updating
+$P$ costs $O(n_{\rm bl}s_0^2+pD_0)$. There are $J=O(\log^2(2p))$
+steps.
+\end{proof}
+
+\begin{lemma}[Simultaneous sparsification]\label{pc:sparsify}
+Fix $q\ge3$, a label bound $k_{\rm lab}$ and a rational
+$\varepsilon_2>0$. Let a list of $O(N^q)$ games of arity $q$ be given,
+with a labelling that uses at most $k_{\rm lab}$ labels in every group. Put $c_q:=\max(1,q-4)$. One can compute a sublist with new
+weights such that, for every star rule $\beta$ and every pair
+$(y,f)$ with $f\in[-1,1]^N$, the weighted means of $\Phi_\beta(y,f)$ differ by at
+most $\varepsilon_2$; in particular the mean gains differ by at most
+$\varepsilon_2$ at every $(y,f)$. The selected games are games of the
+given list, with their own entries.
+\begin{enumerate}[label=(\alph*)]
+\item In the sequential exact-scalar model the sublist has
+$\softO(N^{2+c_q})$ games and the work is
+$\softO(N^{c_q+2\omega_0}+N^q)\subseteq\softO(N^{5+c_q})$.
+\item In bit work the sublist has $\softO(N^{q-1})$ games and the work
+is $\softO(N^{q+1})$.
+\end{enumerate}
+Both constructions use only the groups and the label indices of the
+entries, and preserve polynomial heights.
+\end{lemma}
+
+\begin{proof}
+Let $\Pi$ be the number of distinct games; $\Pi=O(N^q)$. Replace the
+weights by $L_{\rm o}:=C_1N^q$ equal occurrences: give each game the floor of
+$L_{\rm o}$ times its weight and distribute the remaining occurrences to
+distinct games in a fixed order. The $\ell_1$ error is at most
+$\Pi/L_{\rm o}$, and since $\Phi_\beta\le2(q+1)$ the means change by at most
+$2(q+1)\Pi/L_{\rm o}\le\varepsilon_2/2$ for a suitable constant $C_1$.
+
+\emph{Families.} For every position $i\in\{0,\ldots,q\}$ form one
+family, in which each occurrence is an edge. Suppose first $i\ge1$.
+Put $\sigma_1:=\lceil(q-1)/2\rceil$ and $\sigma_2:=\lfloor(q-1)/2\rfloor$,
+and split the positions other than $0$ and $i$ into a left set of
+$\sigma_1$ positions and a right set of $\sigma_2$ positions, in a
+fixed way. The left endpoint of an occurrence records the central
+slot $s_i$, the slots at the left positions, and the labels of
+the entries $A_{ij}$ for $j$ on the left and for $j=0$; the right
+endpoint records $s_i$ and the corresponding data for the right
+positions. Then the $i$th summand of~\eqref{pc:star-sum} is
+$u(\ell)v(r)$ with
+\[
+ u=(1+f_{s_i})\beta_{i0}\prod_{j\text{ left}}\beta_{ij}\in[0,2],
+ \qquad v=\prod_{j\text{ right}}\beta_{ij}\in[0,1],
+\]
+functions of the endpoints and of $(y,f)$. For $i=0$ split the
+positions $1,\ldots,q$ into sets of sizes $\tau_1:=\lceil q/2\rceil$ and
+$\tau_2:=\lfloor q/2\rfloor$ and record slots and the labels of
+their entries with position $0$. For a fixed central slot there are
+$O(N^{\sigma_1})$ left and $O(N^{\sigma_2})$ right vertex labels, and
+for $i=0$ there are $O(N^{\tau_1})$ and $O(N^{\tau_2})$.
+
+\emph{Blocks.} Fix a group size $G$ and a degree bound $D$. On each
+side and for each central slot, partition the vertex labels into parts
+of at most $G$, and make one block for each pair of a left part and a
+right part, with its own copies of their vertices. Let $n_0$ be the
+number of these blocks. Divide the edges of each block into chunks of
+at most $GD$ edges, each chunk with its own copies of the incident
+vertices, and within a chunk replace a vertex of degree $d_v$ by
+$\lceil d_v/D\rceil$ copies, distributing its edges in consecutive
+groups of at most $D$. The chunks are the final blocks. There are at
+most $n_{\rm bl}\le n_0+(q+1)L_{\rm o}/(GD)$ of them; each has at most $G$
+vertex labels and at most $GD/D=G$ extra copies per side, hence order
+at most $s_0=4G$, and every degree is at most $D$. Thus
+$p\le4G(n_0+(q+1)L_{\rm o}/(GD))$ and $pD\le4GDn_0+4(q+1)L_{\rm o}$. Copies inherit
+the vertex functions, so the summand of every occurrence is unchanged.
+Every step is a sort.
+
+\emph{Parameters.} For (a) take $G=N^2$ and $D=N^{q-2-c_q}$; note
+$q-2-c_q=\min(q-3,2)\ge0$. Then
+\[
+ n_0=O\bigl(N^{1+(\sigma_1-2)_++(\sigma_2-2)_+}+N^{(\tau_1-2)_++(\tau_2-2)_+}\bigr)
+   =O(N^{c_q}).
+\]
+Indeed, for $q\ge5$ both pairs $\sigma$ and $\tau$ have entries at least
+two and the exponents are $1+(q-1)-4$ and $q-4$; for $q=4$ they are
+$1$ and $0$, and for $q=3$ they are $1$ and $0$. Hence
+$GDn_0=O(N^q)$, $p=O(N^{2+c_q})$, and Lemma~\ref{pc:select} applies with
+$m=q+1$ and accuracy $\varepsilon_2/(2(q+1))$. The block products cost
+$\softO(N^{c_q}\cdot N^{2\omega_0})$ by the fast multiplication above,
+and $n_{\rm bl}s_0^2=O(N^{c_q+4})$. Since $2\omega_0<5$ and $c_q\ge q-4$,
+the work is in $\softO(N^{5+c_q})$. For (b) take $G=D=N$. Then
+$n_0=O(N\cdot N^{\sigma_1-1}N^{\sigma_2-1}+N^{\tau_1-1}N^{\tau_2-1})
+=O(N^{q-2})$, since all four numbers are at least one, so $GDn_0=O(N^q)$,
+$p=O(N^{q-1})$, and cubic multiplication gives
+$\softO(N^{q-2}\cdot N^3)$ bit work.
+
+By Lemma~\ref{pc:select}, for every family and all vertex functions
+the selected weighted sum is within $\varepsilon_2/(2(q+1))$ of the
+uniform mean. Summing over the $q+1$ families gives the bound for
+$\Phi_\beta$. For the mean gains take the indicator rule and subtract
+one from both normalized means.
+\end{proof}
+
+The output of Lemma~\ref{pc:sparsify} is a list of games of the input
+list. For the linear-programming winner types it inherits the
+$O(N^2)$ affine comparisons of Lemma~\ref{pc:labels}.
+
+\subsection{Winner types for fixed points}\label{pc:fpw-sub}
+
+For fixed points we price winner lists directly in the bit model. The
+scaling method used for linear programming
+(Section~\ref{pc:scale-sub}), which solves regularized matrix games
+on successive scales by a cutting-plane method, would be too expensive
+there, since these solves manipulate numbers with many bits. We use instead a gain that is slightly larger than the winner
+payoff on some experts, chosen so that the market only has to be priced
+on \emph{additive} games. A list of additive games has a convex potential,
+and we minimize it exactly by a balanced assignment computed by cost
+scaling. In this subsection $N=d$, all bit lengths are counted in bit
+operations, and $\kappa_{\rm g}:=2k_0$ is the denominator of the posting
+grid of Lemma~\ref{ex:posting}.
+
+An \emph{additive record} of arity $q$ consists of a slot tuple
+$(s_1,\ldots,s_q)$ and bids $b_1,\ldots,b_q\in\kappa_{\rm g}^{-1}\Z$,
+with $s_0=\bot$ and $b_0=0$. It is the winner game with entries
+$A_{ij}=b_i-b_j$. At $(y,f)$ its options are totally preordered by the
+utilities $b_i-\mathbf e_{s_i}^\top(y+\exshift f)$, so with the priority
+$i<j$ it always has a winner, and its payoff is $f_{s_i}$ for that
+winner $i$.
+
+\begin{lemma}[Balanced assignments]\label{pc:assign}
+Let a list of $K'\ge N$ additive records of arity at most a fixed $q$
+be given, with bids of binary length at most $B'$. One can compute
+$y\in\Q^N$, with coordinates of binary length $\softO(B')$, such that
+the mean payoff of the records at $(y,f)$ is at most zero for every
+$f\in[-1,1]^N$. The cost is $\softO(K'(NB'+B'^2))$ bit operations.
+\end{lemma}
+
+\begin{proof}
+Write $a_{ei}$ for the slot of option $i$ of record $e$, with
+$a_{e0}=\bot$. It suffices to compute a minimizer $y$ of the convex
+function
+\[
+ F(y):=\sum_e\max_{0\le i\le q}\bigl(b_{ei}-\mathbf e_{a_{ei}}^\top y\bigr).
+\]
+Indeed, fix $f$ and let $i_e$ be the winner of record $e$ at $(y,f)$.
+Substituting the options $i_e$ in the maximum at $y$ and at
+$y+\exshift f$ gives
+\[
+ F(y)\le F(y+\exshift f)=\sum_e\bigl(b_{ei_e}-\mathbf e_{a_{ei_e}}^\top
+ (y+\exshift f)\bigr)\le F(y)-\exshift\sum_ef_{a_{ei_e}},
+\]
+and the last sum is the total payoff.
+
+\emph{Reduction to a balanced assignment.} There are $d_{\rm h}:=2N+1$
+\emph{hubs}: the signed slots and $\bot$, where the opposite of slot
+$s=(i,\sigma)$ is $-s=(i,-\sigma)$ and $-\bot=\bot$. Let
+$C_{ei}:=(d_{\rm h}+1)\kappa_{\rm g}b_{ei}$, a multiple of
+$d_{\rm h}+1$, and use hub prices $P\in\R^{d_{\rm h}}$ that are a priori
+unrelated. Every record has a \emph{left bidder}, who chooses an option
+$i$ at hub $a_{ei}$ with score $C_{ei}-P_{a_{ei}}$, and a \emph{right
+bidder}, who chooses an option $i$ at hub $-a_{ei}$ with score
+$C_{ei}+P_{-a_{ei}}$. The \emph{excess} of a hub is the number of left
+bidders choosing it minus the number of right bidders choosing it, and an
+assignment is \emph{balanced} if every excess is zero. Let $\Phi(P)$ be
+the sum of the maximal scores of all bidders. If a balanced assignment
+consists of maximizing choices at $P$, then $P$ minimizes $\Phi$: by
+balance the sum of the chosen scores is $\sum C$ at every price, and it
+is at most $\Phi$. The reflection $P'_u:=-P_{-u}$ exchanges the scores of
+the two bidders of every record, so $\Phi(P')=\Phi(P)$, and by convexity
+$\bar P:=(P+P')/2$ is a minimizer as well. It is antisymmetric and
+vanishes at $\bot$, so $\bar P_{s}=(d_{\rm h}+1)\kappa_{\rm g}\mathbf e_s^\top y$
+for a unique $y$, and on such prices $\Phi=2(d_{\rm h}+1)\kappa_{\rm g}F(y)$.
+Every antisymmetric price has this form, so $y$ minimizes $F$. It remains
+to compute a balanced assignment of maximizing choices.
+
+\emph{Switches.} For a fixed assignment, a left bidder at hub $u$ can
+switch to an option at hub $v$, and a right bidder at hub $v$ can switch
+to an option at hub $u$; both moves transfer one unit of excess from $u$
+to $v$, and we call them \emph{arcs} $u\to v$. The loss of score of an
+arc is its \emph{reduced cost}
+$C_{\rm chosen}-C_{\rm new}+P_v-P_u$. The prices and the assignment are
+\emph{accurate} if every reduced cost is at least $-1$, that is, every
+bidder is within one of its best score.
+
+\emph{Scaling.} We build the rewards bit by bit in $\softO(B')$ steps.
+Initially all rewards and prices are zero and every bidder chooses
+$\bot$, which is balanced and accurate. A step doubles every reward and
+adds a digit in $\{-1,0,1\}$ from a signed binary expansion, and sets
+the base prices $P^0$ to twice the old prices. Every reduced cost of the
+old assignment at the new rewards and $P^0$ is at least $-4$. The step
+gives every bidder a best option at $P^0$, sets $P=P^0$, and repeats the
+following until no hub has positive excess: take a hub $u$ of positive
+excess; if some arc leaving $u$ has negative reduced cost, perform it,
+and otherwise increase $P_u$ by one. An increase lowers only the costs
+of arcs leaving $u$, which were nonnegative, so accuracy is kept. A
+performed arc has integral negative cost, so it raises the bidder's
+score by at least one to its best score. A switch leaves its tail with
+nonnegative excess, so hubs of negative excess are never created and
+never increased.
+
+Write $h_u:=P_u-P^0_u\ge0$. We claim $h_u\le5d_{\rm h}$ throughout. For
+each bidder whose choice differs from its choice in the old balanced
+assignment, consider the arc that returns it to the old choice. At every
+hub, the number of these arcs leaving minus the number entering equals
+the current excess. Hence from a hub of positive excess some hub of
+negative excess is reachable by these arcs, since otherwise the
+reachable set would have positive total excess and no leaving arc. Such
+an arc reverses a move from the old choice, so its reduced cost at $P^0$
+is at most $4$, and at $P$ it is at least $-1$; along an arc $u\to v$
+this gives $h_u\le h_v+5$. A simple path ends at a hub with $h=0$, which
+proves the claim for hubs of positive excess, and only these are ever
+increased. Consequently there are $O(d_{\rm h}^2)$ increases per step.
+A bidder's score is at most its initial best score plus $5d_{\rm h}$,
+every switch raises it by one, and increases lower it by at most
+$5d_{\rm h}(q+1)$ in total; so every bidder switches $O(d_{\rm h})$ times,
+and the step terminates with a balanced and accurate assignment.
+
+\emph{Work within a step.} The score of every option changes by at most
+$5d_{\rm h}$ during the step, and a bidder is always within one of its
+best score. An option whose score at $P^0$ is more than $20d_{\rm h}$
+below the best score of its bidder is therefore never chosen and never
+the target of a performed arc, and we discard it. The remaining gaps
+and price changes have $O(\log(2d_{\rm h}))$ bits. Computing the gaps
+costs $\softO(K'B')$ per step. Each hub keeps a list of the arcs leaving
+it, and a list of arcs still to be tested. The test list is reset to all
+leaving arcs at an increase of the hub, and new arcs are added as they
+are created. A tested arc of nonnegative cost is dropped, since without
+an increase at its tail its cost cannot decrease. The number of arcs
+over all hubs is $O(K')$, every hub is reset $O(d_{\rm h})$ times, and
+every switch changes $O(q)$ arcs. Hence a step costs
+$\softO(d_{\rm h}K'+K'B'+d_{\rm h}B')$, using a queue of the hubs with
+positive excess and computing the long base prices once.
+
+\emph{Exact support.} At the final rewards every reduced cost is an
+integer and the sum of the reduced costs around a directed cycle is a
+sum of differences of rewards, a multiple of $d_{\rm h}+1$. It is at least
+$-d_{\rm h}$ by accuracy, hence nonnegative. Let $D_u$ be the shortest
+distance to $u$ from an added source with zero arcs to every hub; then
+$-d_{\rm h}\le D_u\le0$, and arcs of cost more than $2d_{\rm h}$ lie on
+no shortest path. Bellman--Ford with $d_{\rm h}$ passes costs
+$\softO(d_{\rm h}K'+K'B')$. The prices $P_u-D_u$ make every reduced cost
+nonnegative, so every bidder chooses a best option, and symmetrization
+gives $y$. Summing over the $\softO(B')$ steps, and using $d_{\rm h}=O(N)$,
+gives the bound. The prices have $\softO(B')$ bits by the doubling rule
+and the bound on $h_u$.
+\end{proof}
+
+The scaling scheme is the cost scaling method of Goldberg and
+Tarjan~\cite{GoldbergTarjan1990}. The work is linear in the number of
+records because $h_u$ is bounded by the number of hubs.
+
+We now describe the gain and the list. Fix a winner class of arity
+$q\in\{2,\ldots,6\}$ at a fixed-point probe, and constants $\xi'\in(0,1]$,
+$k_{\rm qu}$, $C_{\rm oc}$ and $C$ to be chosen. Let $a=\binom{q+1}2$.
+
+\emph{Samples.} Form the quantile samples of Lemma~\ref{pc:samples},
+with the multipliers and with relative approximations of the masses to
+accuracy $(d+L+2)^{-C}$ (Lemma~\ref{hs:fp-winner}). Round every sample
+weight down to a multiple of $2^E/\lceil n_{\rm samp}/\xi'\rceil$, where
+$n_{\rm samp}$ is the number of samples and $2^E$ is the largest weight up
+to a factor of two. Sort the entries of all samples in each history
+direction and replace them by short ranks.
+
+\emph{Labels and types.} Apply Lemma~\ref{pc:labels} to the samples with
+parameter $\xi'$. The labels are intervals on the axis of entries; on a
+ground axis of a descriptor with historical price $h$ they pull back to
+intervals of guesses by subtracting $h$. Every expert $e$ has, on each
+axis, the label containing its entry. Its \emph{type} is its slot tuple
+together with these labels. There are at most $C_{\rm ty}N^q$ types, with
+$C_{\rm ty}=2^q(2d')^a$.
+
+\emph{Records.} For every type, choose an additive record whose
+differences $b_i-b_j$ lie in the labels of the type, if one exists, and
+call the type \emph{feasible}. Multiplying by $\kappa_{\rm g}$, the
+labels become integer difference constraints on $q+1$ unknowns, which
+are feasible exactly when the constraint graph has no negative cycle;
+then shortest distances from an added source, shifted so that option $0$
+gets zero, give the record. For an infeasible type take the record with
+all bids zero.
+
+\begin{definition}[Fixed-point winner gain]\label{pc:fp-gain}
+Let $e$ be an expert of type $T$ with record $r_T$, and let $(y,f)$ be
+given. If $T$ is feasible and some label of $T$ straddles the key
+$(\mathbf e_{s_i}-\mathbf e_{s_j})^\top(y+\exshift f)$ of its axis, put
+$g_e(y,f):=1$. Otherwise put $g_e(y,f):=G_{r_T}(y,f)$, the payoff of the
+record.
+\end{definition}
+
+\begin{lemma}[The fixed-point winner gain]\label{pc:records}
+The gain of Definition~\ref{pc:fp-gain} is a gain rule of winner type
+(Definition~\ref{ex:winner-gain}): it takes values in $[-1,1]$ and
+$g_e\ge G_e$ for every additive expert $e$. For fixed $(y,f)$ it is a
+function of the type, and it is determined by the cut family consisting
+of the endpoints of the labels, at most $4d'$ cuts per axis.
+\end{lemma}
+
+\begin{proof}
+The values lie in $[-1,1]$, since record payoffs do. An additive expert
+has entries $A_{ij}=u_i-u_j$ with $u_0=0$ and $u_i\in\kappa_{\rm g}^{-1}\Z$,
+since guesses are integers and historical prices are grid points; so
+its type is feasible. If some label straddles its key, the gain is $1\ge
+G_e$. Otherwise each entry of $e$ and the corresponding difference of
+the record lie in the same label, which does not straddle the key, so
+they have the same sign relative to it; the beating relations at
+$y+\exshift f$ coincide and $G_e=G_{r_T}=g_e$. The type, and with it the
+gain, is constant on products of the gaps between consecutive label
+endpoints. A label has at most two endpoints, and an endpoint $Q$ of a
+singleton or open interval is separated from its neighbours by the cuts
+$\lceil Q-h\rceil-1$ and $\lfloor Q-h\rfloor$ of Lemma~\ref{ex:keys}(a).
+\end{proof}
+
+\begin{lemma}[Fixed-point winner types]\label{pc:fp-winner}
+Consider a fixed-point probe of a winner class of arity
+$q\in\{2,\ldots,6\}$, with the gain of Definition~\ref{pc:fp-gain}, and suppose the block
+representation is given as in Lemma~\ref{hs:fp-winner}. One can compute
+a test price $y$ satisfying~\eqref{ex:contract} on the pricing weights,
+with $\softO(L)$ bits per coordinate, in
+\[
+ \softO\bigl(d^{q+1}+d^{q-1}L^2\bigr)\quad(3\le q\le6),\qquad
+ \softO\bigl(d^3L+d^2L^2\bigr)\quad(q=2)
+\]
+bit operations, together with the stored data of the gain: the label
+endpoints and the table of record payoffs at the realized feedback,
+computed in $\softO(d^qL)$ bit operations. The gain at the realized
+feedback is determined by $O(1)$ cuts per axis.
+\end{lemma}
+
+\begin{proof}
+\emph{Accuracy.} At fixed $(y,f)$ the gain is a function of the type,
+that is, of the labels on the $a$ axes, each from a partition into at
+most $C_3:=2d'-1$ intervals. By Lemma~\ref{pc:samples} the law of the
+types under the samples is within $aC_3/k_{\rm qu}$ in $\ell_1$ of their law
+under the pricing weights, for these data-dependent partitions as for
+any others. Approximating the masses and rounding the weights down loses
+a fraction at most $2a\xi'$ of the total weight once $C$ is large
+enough, which
+changes normalized means of functions in $[-1,1]$ by at most $4a\xi'$.
+Coalesce the samples by type and replace them by $C_{\rm oc}N^q$ equally
+weighted occurrences, flooring the scaled weights and distributing the
+remaining occurrences one per type in a fixed order. This changes the
+normalized law in $\ell_1$ by at most $C_{\rm ty}/C_{\rm oc}$. Let $\mathcal L$ be the
+resulting uniform list of occurrences of types, each carrying its record
+and its labels.
+
+For fixed $(y,f)$, call an occurrence \emph{ambiguous} if some label of
+its type straddles the key of its axis. By Lemma~\ref{pc:labels}(a),
+applied before coalescing, and the rounding, the ambiguous fraction of
+$\mathcal L$ is at most $\alpha_{\rm a}:=a(\xi'+C_{\rm ty}/C_{\rm oc})$. On $\mathcal L$, the
+gain is at most the record payoff plus two on ambiguous occurrences.
+So far, for all $(y,f)$,
+\begin{equation}\label{pc:fp-budget}
+ \text{mean gain of the pricing weights}\le
+ \text{mean record payoff on }\mathcal L+2\alpha_{\rm a}
+ +\frac{aC_3}{k_{\rm qu}}+4a\xi'+\frac{C_{\rm ty}}{C_{\rm oc}}.
+\end{equation}
+
+\emph{Sparsification for $q\ge3$.} Give every record of $\mathcal L$ the
+labels of its type; for an infeasible type use the singleton labels
+$\{0\}$, which contain its differences. Define two star rules: the
+\emph{lower} rule sets $\beta_{ij}=1$ if $i$ beats $j$ at every point of
+the label of the axis, and the \emph{upper} rule if $i$ beats $j$ at some
+point of it. Since every factor $1+f_{s_i}$ is nonnegative, the payoff
+of a record is between the two star sums minus one, and the two differ
+only on ambiguous occurrences, by at most $2(q+1)$. Apply
+Lemma~\ref{pc:sparsify}(b) with $\varepsilon_2$; it selects
+$\softO(d^{q-1})$ records of $\mathcal L$ with new weights, and the
+lower and upper star sums change by at most $\varepsilon_2$ each. Hence
+the mean record payoff on $\mathcal L$ exceeds the mean record payoff of
+the selection by at most $\varepsilon_2+2(q+1)\alpha_{\rm a}$, for every $(y,f)$.
+For $q=2$ keep $\mathcal L$ itself. Repeat the selection, if necessary,
+to have at least $d$ records without changing its mean.
+
+\emph{Pricing.} Lemma~\ref{pc:assign} gives $y$ at which the selection
+has mean record payoff at most zero for every $f$. Choose $\xi'$ so
+small, and then $k_{\rm qu}$, $C_{\rm oc}$ and $C$ so large, that with
+$\varepsilon_2=\varepsilon_*/4$ the total error is at most
+$\varepsilon_*$; this proves~\eqref{ex:contract}.
+
+\emph{Cost.} There are $\softO(d^{q+1})$ samples, since each of the
+$\softO(d^{q+1})$ descriptors has polylogarithmically many fresh boxes.
+Their weights are short floating-point numbers, and the rounding to
+integer counts of $O(\log(d+L))$ bits uses short divisions and shifts,
+with weights far below the maximum giving zero directly. The entries
+have $\softO(L)$ bits; sorting them by direction, where each direction
+has polylogarithmically many cells and $k_{\rm qu}$ quantiles per cell,
+costs $\softO(d^2L)$, after which all comparisons use short ranks. The
+labels cost $\softO(d^{q+1})$ by sorting short records, and their
+$O(d^2)$ endpoints per class, pulled back to the $\softO(d^2)$
+directions, cost $\softO(d^2L)$. The records cost $\softO(L)$ per type,
+$\softO(d^qL)$ in total, and the payoff table at the realized feedback
+costs the same. The sparsification costs $\softO(d^{q+1})$ by
+Lemma~\ref{pc:sparsify}(b). The records have bids of $\softO(L)$ bits,
+since the label endpoints are entries of the samples, so
+Lemma~\ref{pc:assign} costs $\softO(d^{q-1}(dL+L^2))$ for $q\ge3$ and
+$\softO(d^2(dL+L^2))$ for $q=2$. Finally
+$d^qL\le d^{q+1}+d^{q-1}L^2$ and, for $q=2$, $d^3\le d^3L$.
+\end{proof}
+
+\subsection{Signed types for fixed points}\label{pc:fps-sub}
+
+For a signed class the gain of an expert is $g_e(y;f)=f^\top b_e(y)$,
+with the bid of Definition~\ref{sg:rule}; the fixed-point rows have no
+activation fee. The pricing weights define a mean bid, but this field
+need not be monotone, so we cannot locate a good price by a cutting-plane
+argument as in Section~\ref{pc:scale-sub}. Lemma~\ref{sg:monotone}(b) shows that the mean bid of every true
+local reference is monotone in a quantitative sense. We search for a
+price by projected ascent on successively smaller cubes, and test along
+the way the two monotonicity inequalities that the search relies on. If
+all tests pass, the search ends at a price whose mean gain is small for
+every feedback. If a test fails, the failure is a direction in which the
+pricing weights violate monotonicity substantially, while every true
+reference satisfies it; a factor proportional to the defect then raises
+the log wealth of every true reference and does not raise the total
+pricing weight.
+
+Fix a signed class of arity $q\in\{4,5,6\}$ with weights $w$ satisfying
+\eqref{sg:strict} for some $\delta_q>0$, no activation fee, and either
+rate rule, and fix an allowance $\varepsilon_{\rm sg}\in(0,1)$. Let $D$
+be the least power of two with $D\ge\max(1,\chi S_w^+)$, so that
+$\|b_e(y)\|_1\le D$ for every expert and price by~\eqref{sg:norm}, and
+let $A_0$ be a power of two with $A_0\ge R$. Every consistent hypothesis
+has $a_s-t\le R\le A_0$ for every slot and threshold $t\ge0$, as required
+in Lemma~\ref{sg:monotone}. Put
+\[
+ c_{\rm m}:=\frac{\delta_q}{2D},\qquad
+ m_{\rm s}:=128+\Bigl\lceil\log_2\frac{16dD(1+A_0)}{\varepsilon_{\rm sg}}
+ \Bigr\rceil,\qquad J_{\rm sc}:=3m_{\rm s},
+\]
+\[
+ R_j:=2^{2m_{\rm s}-j}\quad(0\le j\le J_{\rm sc}),
+\]
+let $\tau$ be the largest power of two with
+$\tau\le\varepsilon_{\rm sg}/(100(J_{\rm sc}+1))$, and let $T_{\rm s}$ be the least
+power of two with $T_{\rm s}\ge dD^2/\tau^2$. Then $DA_0\le\tau R_0$ and
+$R_{J_{\rm sc}}\le\exshift$. Since $\log A_0=O(L)$, $J_{\rm sc}$ and
+$1/\tau$ are $\softO(L)$, and $T_{\rm s}=\softO(dL^2)$. The additive
+constant $128$ in $m_{\rm s}$ and the factor $100$ in the choice of $\tau$
+only provide slack for the rounding estimates below; any larger constants
+would do. Finally put
+\[
+ \gamma_0:=\frac{\tau}{16D},\qquad\alpha:=\frac{c_{\rm m}}4,\qquad
+ \xi:=\alpha\gamma_0,\qquad K_{\rm c}:=\Bigl\lceil\frac{3\chi}{\xi}\Bigr\rceil .
+\]
+Here $1/\xi=\softO(L)$, so the number of corrections in a probe is
+$\softO(L)$ and not a constant.
+
+\paragraph{One attempt.} An attempt fixes the current pricing weights
+and a probability distribution on experts whose normalized mean bid
+$\widehat b(y)$ satisfies
+\begin{equation}\label{pc:approx}
+ \|\widehat b(y)-\bar b(y)\|_1\le\tau/100\qquad\text{for every }y\in\Q^d,
+\end{equation}
+where $\bar b(y)$ is the normalized mean bid of the pricing weights
+(Lemma~\ref{hs:fp-signed}). It runs through the scales $j=0,1,\ldots,J_{\rm sc}$.
+At scale $j$ it has a center $c_j$, with $c_0=0$, and it performs
+$T_{\rm s}$ rounds of projected ascent in the cube of radius $R_j$
+about $c_j$: starting from $u_1=0$, it queries $x_t:=c_j+R_ju_t$, sets
+$a_t:=\widehat b(x_t)$, and puts
+$u_{t+1}:=\clip_{[-1,1]^d}(u_t+(\tau/D^2)a_t)$. Every query is tested.
+At scale zero the \emph{radial test} is
+\[
+ x_t^\top a_t\le DA_0+\tau R_0 .
+\]
+At a scale $j\ge1$ the \emph{pair test} compares $x_t$ with the uniform
+average over the queries $z$ of scale $j-1$:
+\begin{equation}\label{pc:pairtest}
+ \EE_z\,(x_t-z)^\top\bigl(a_t-\widehat b(z)\bigr)\le\tau R_{j-1}.
+\end{equation}
+If a test fails, the attempt ends with a correction, described below;
+for a failed pair test it first scans the queries of scale $j-1$ for one
+$z$ with $(x_t-z)^\top(a_t-\widehat b(z))>\tau R_{j-1}$, which exists
+since the average exceeds this bound. If all rounds of scale $j<J_{\rm sc}$
+pass, the next center $c_{j+1}$ is the average of the queries of the
+scale. If all rounds of scale $J_{\rm sc}$ pass, the attempt \emph{posts}.
+
+\begin{lemma}[Successful search]\label{pc:search}
+If all tests of an attempt pass, then the queries $x_1,\ldots,x_{T_{\rm s}}$
+of the last scale, with $a_t=\widehat b(x_t)$, satisfy
+$\|x_t-c_{J_{\rm sc}}\|_\infty\le R_{J_{\rm sc}}$ and
+\[
+ \min_t f^\top a_t\le\frac{\varepsilon_{\rm sg}}{20}
+ \qquad\text{for every }f\in[-1,1]^d .
+\]
+\end{lemma}
+
+\begin{proof}
+Fix a scale $j$ whose rounds all pass, and let $\bar a$ and $\bar u$ be
+the averages of $a_t$ and $u_t$ over its rounds. Apply
+Lemma~\ref{pc:ascent} with $\delta=\tau/D^2$, $g=0$, $v_t=u_t$, and the
+sign vector $f$ of $\bar a$; since $\|a_t\|_2\le\|a_t\|_1\le D$ and
+$\|f\|_2^2\le d$,
+\begin{equation}\label{pc:regret}
+ \|\bar a\|_1-\frac1{T_{\rm s}}\sum_tu_t^\top a_t\le
+ \frac{dD^2}{2\tau T_{\rm s}}+\frac\tau2\le\tau .
+\end{equation}
+We claim that every query of scale $j$ satisfies
+$(x_t-c_j)^\top a_t\le b_jR_j$ with $b_j:=(2+5j)\tau$. At scale zero this
+is the radial test, since $c_0=0$ and $DA_0\le\tau R_0$. Suppose the claim
+holds at scale $j$. Then $u_t^\top a_t\le b_j$, and~\eqref{pc:regret}
+gives $\|\bar a\|_1\le b_j+\tau$. Also
+$T_{\rm s}^{-1}\sum_t(c_{j+1}-x_t)^\top a_t
+=R_j(\bar u^\top\bar a-T_{\rm s}^{-1}\sum_tu_t^\top a_t)\le\tau R_j$, by
+\eqref{pc:regret} and $\|\bar u\|_\infty\le1$. For a query $x$ of scale
+$j+1$ with $a=\widehat b(x)$, write $\EE_z$ for the average over the
+queries of scale $j$, whose average is $c_{j+1}$. Then
+\[
+ (x-c_{j+1})^\top a=\EE_z(x-z)^\top(a-\widehat b(z))
+ +(x-c_{j+1})^\top\bar a+\EE_z(c_{j+1}-z)^\top\widehat b(z).
+\]
+The three terms are at most $\tau R_j$ by~\eqref{pc:pairtest}, at most
+$R_{j+1}(b_j+\tau)$ since $\|x-c_{j+1}\|_\infty\le R_{j+1}$, and at most
+$\tau R_j$. With $R_j=2R_{j+1}$ the sum is at most $R_{j+1}(b_j+5\tau)$,
+which proves the claim. At the last scale $\|\bar a\|_1\le(3+5J_{\rm sc})\tau$,
+so for every $f$ the least value of $f^\top a_t$ is at most
+$f^\top\bar a\le(3+5J_{\rm sc})\tau\le5(J_{\rm sc}+1)\tau\le\varepsilon_{\rm sg}/20$.
+\end{proof}
+
+\paragraph{Posting.} After a successful attempt, post $Y$ by
+Lemma~\ref{ex:posting} at $c_{J_{\rm sc}}$. Every query of the last scale lies within
+$R_{J_{\rm sc}}\le\exshift$ of $c_{J_{\rm sc}}$ in maximum norm, so every comparison that is
+nonnegative at one of them is nonnegative at $Y$. After the feedback $f$
+is known, select a query $x_t$ of the last scale minimizing $f^\top a_t$,
+take it as the test price $y$, and apply the factors
+$(1+\eta g_e(y;f))/(1+\eta\varepsilon_{\rm sg})$. By
+Lemma~\ref{pc:search} and~\eqref{pc:approx}, the mean gain under the
+pricing weights is $f^\top \bar b(y)\le\varepsilon_{\rm sg}/20+\tau/100<
+\varepsilon_{\rm sg}$.
+
+\paragraph{Corrections.} After a failed test at the query $x$, define for
+every expert
+\[
+ V_e:=\frac{x^\top b_e(x)-DA_0}{8DR_0}
+ \quad\text{(radial test)},\qquad
+ V_e:=\frac{(x-z)^\top\bigl(b_e(x)-b_e(z)\bigr)}{8DR_{j-1}}
+ \quad\text{(pair test)},
+\]
+and multiply the weight of every expert by
+\begin{equation}\label{pc:correction}
+ \kappa_e:=\frac{1-\alpha V_e}{1-\alpha\gamma_0}.
+\end{equation}
+Then start a new attempt on the corrected weights. After $K_{\rm c}$
+corrections in one probe, post a price as allowed by
+alternative~(E) of Definition~\ref{sg:signed-contract}, call the child,
+and apply no ordinary update.
+
+\begin{lemma}[Fixed-point signed types]\label{pc:fp-signed}
+Pricing by attempts as above meets the signed contract
+(Definition~\ref{sg:signed-contract}) with allowance
+$\varepsilon_{\rm sg}$, correction gain $\xi=\alpha\gamma_0$, floor
+$\kappa_{\min}=1/2$ and gains $g'_e=g_e(y;f)$, provided
+$\eta\chi S_w^+<1$. Moreover:
+\begin{enumerate}[label=(\alph*)]
+\item A probe makes at most $K_{\rm c}+1=\softO(L)$ attempts. Each attempt
+uses one distribution satisfying~\eqref{pc:approx}, with
+$1/\tau=\softO(L)$; makes at most $(J_{\rm sc}+1)T_{\rm s}=\softO(dL^3)$ mean-bid
+queries; performs $\softO(d^2L^4)\subseteq\softO(d^{q+1}L^4)$ further bit
+operations; and ends with one ordinary update or one correction.
+\item The update factor and each correction are determined by $O(1)$
+cuts per axis: the cuts of Lemma~\ref{ex:keys}(a) for the keys at the
+one or two test prices involved, and, under rule~(B), for the keys of
+the ground directions at $Y^{\rm prev}$. Every event thus adds $O(1)$
+cuts per direction.
+\item Together with the history operations of Lemma~\ref{hs:fp-signed},
+a probe costs $\softO(d^{q+1}L^{q+1})$ bit operations, excluding the
+child; with posting, which costs $\softO(d^3L)$, the bound is unchanged.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{Corrections.} Consider a failed radial test at $x$. Since
+$\|x\|_\infty\le R_0$ and $\|b_e\|_1\le D$, $|V_e|\le(DR_0+DA_0)/(8DR_0)
+\le1/4$. The mean of $V_e$ under the normalized pricing weights is
+$(x^\top \bar b(x)-DA_0)/(8DR_0)$, and by~\eqref{pc:approx} and the failure
+it exceeds $(\tau R_0-R_0\tau/100)/(8DR_0)\ge\gamma_0$. Consider a failed
+pair test at scale $j$ with the scanned query $z$. The query $z$ lies in
+the cube of radius $R_{j-1}$ about $c_{j-1}$, and $c_j$ is an average of
+such queries, so $\|x-z\|_\infty\le R_j+2R_{j-1}=\frac52R_{j-1}$ and
+$|V_e|\le\frac52R_{j-1}\cdot2D/(8DR_{j-1})=\frac58$. By~\eqref{pc:approx}
+at $x$ and at $z$, the mean of $V_e$ under the normalized pricing
+weights exceeds $(\tau-\frac52\cdot\frac{2\tau}{100})R_{j-1}/(8DR_{j-1})
+\ge\gamma_0$.
+
+In both cases, the pricing mean of $\kappa_e$ is at most
+$(1-\alpha\gamma_0)/(1-\alpha\gamma_0)=1$. Since $\delta_q\le1$ and
+$D\ge1$, $\alpha\le1/8$, so $\kappa_e\ge1-\frac58\alpha\ge\frac12$ and
+$|\alpha V_e|\le\frac1{12}$. Let $\sigma$ be a true local reference,
+normalized. By Lemma~\ref{sg:monotone}(b) applied to $X=8DR\,V_e$,
+\[
+ \EE_\sigma V_e\le-c_{\rm m}\EE_\sigma|V_e| .
+\]
+With $\log(1+u)\ge u-u^2$ for $|u|\le\frac12$, $V_e^2\le|V_e|$ and
+$-\log(1-\alpha\gamma_0)\ge\alpha\gamma_0$,
+\[
+ \EE_\sigma\log\kappa_e\ge-\alpha\EE_\sigma V_e-\alpha^2\EE_\sigma V_e^2
+ +\alpha\gamma_0\ge\alpha(c_{\rm m}-\alpha)\EE_\sigma|V_e|+\alpha\gamma_0
+ \ge\xi .
+\]
+Thus every correction meets Definition~\ref{sg:signed-contract}.
+
+\emph{The contract.} A probe applies at most $K_{\rm c}$ corrections. If
+an attempt succeeds before the $K_{\rm c}$th correction, the probe is in
+case (P): the post retains every comparison that holds weakly at the
+test price, the gains are the gains of Definition~\ref{sg:rule} at the
+test price, $\eta|g_e|\le\eta\chi S_w^+<1$, and the mean gain is below
+$\varepsilon_{\rm sg}$ by the paragraph on posting. Otherwise the probe
+is in case (E).
+
+\emph{Cuts.} The gain $g_e(y;f)$ is a function of the comparison signs of
+the expert at $y$ and of its rate, and a correction is a function of
+the signs at $x$ and at $z$ (or at $x$ alone) and of the rate. Under
+rule (L) the rate is part of the descriptor; under rule (B) it is a
+function of the signs of the ground comparisons at $Y^{\rm prev}$.
+Lemma~\ref{ex:keys} gives (b).
+
+\emph{Cost of an attempt.} The number of queries is
+$(J_{\rm sc}+1)T_{\rm s}$, and $T_{\rm s}=O(dD^2/\tau^2)=\softO(dL^2)$. The
+coordinates of $u_t$ are multiples of $\tau/(D^2Z)$ of absolute value at
+most one, where $Z$ is the common denominator of the distribution, an
+integer of polylogarithmic length; so they have polylogarithmic length.
+The centers are averages of queries, $c_{j+1}=c_j+R_j\bar u$, so each
+scale adds $O(\log(dL))$ bits to their denominators, and the coordinates
+of all queries have $\softO(L)$ bits. Keep, for the queries of the
+preceding scale, the averages of $z$, of $\widehat b(z)$ and of
+$z^\top\widehat b(z)$. Then a test and an ascent step take $O(d)$
+operations on numbers of $\softO(L)$ bits, $\softO(dL)$ bit operations,
+and the scan after a failed pair test takes $\softO(T_{\rm s}dL)$ once.
+This gives $\softO(dL^3\cdot dL)=\softO(d^2L^4)$ further operations per
+attempt, in addition to the queries.
+
+\emph{Cost of a probe.} By Lemma~\ref{hs:fp-signed}, the distribution of
+an attempt is built in $\softO(d^{q+1}L^q+d^2L^3)$ bit operations and a
+query costs $\softO(d^qL)$. An attempt therefore costs
+$\softO(d^{q+1}L^q+d^2L^3+dL^3\cdot d^qL+d^2L^4)=\softO(d^{q+1}L^q+d^{q+1}L^4)$,
+and the $\softO(L)$ attempts cost $\softO(d^{q+1}L^{q+1})$, since $q\ge4$.
+Each event adds $O(1)$ cuts per direction by (b), and inserting them
+into the old cuts costs $\softO(d^2L)$ per event, $\softO(d^2L^2)$ per
+probe. Posting costs $\softO(d^3L)$ by Lemma~\ref{ex:posting}, since $c_{J_{\rm sc}}$
+has $\softO(L)$ bits. All these terms are within
+$\softO(d^{q+1}L^{q+1})$.
+\end{proof}
+
+The cost bound of Theorem~\ref{hs:fp-cost}(b) is part (c).
+
+\subsection{Pricing winner lists in the linear-programming model}
+\label{pc:scale-sub}
+
+The finite optimizers of the previous version of this paper minimized
+a convex function of the price. A list of winner games has no such
+potential, since its games may prefer options cyclically. We replace
+each game by a skew-symmetric matrix game regularized by a small
+multiple of the squared norm of the strategy; the aggregate demand of
+the regularized games is strongly monotone in the price, and its zero
+can be located by a cutting-plane method. A single regularized solve
+would require a precision growing with the magnitudes of the entries.
+We avoid this by solving on successive scales: after each solve the
+comparisons that are large at the current scale are decided forever,
+and the remaining ones are rescaled.
+
+The cutting-plane method is Vaidya's volumetric center
+method~\cite{Vaidya1996}, with a quadratic regularization of the
+barrier in the spirit of Lee, Sidford and Wong~\cite{LSW2015}. We need
+an implementation whose stored numbers have polynomial height in the
+exact-scalar model, which the published analyses do not address, and
+the oracle cuts need not come from a convex function. We prove the
+following statement in Section~\ref{pc:volume-sub}.
+
+\begin{lemma}[Volumetric cutting planes]\label{pc:volumetric}
+Let $R_0\ge2$ be a power of two with $\log R_0=\softO(N^4)$ and let
+$\zeta\ge1/\poly(N)$. Suppose a deterministic oracle, given
+$x\in\Q^N$, either accepts or returns a rational vector $a$ with
+$\|a\|_\infty=1$ such that $a^\top(z-x)\ge0$ for all $z$ in a fixed
+Euclidean ball $\mathcal Z$ of radius $\zeta$ contained in
+$\{\|z\|_2\le R_0\}$. Suppose the oracle's outputs and intermediate
+numbers have binary length bounded by a fixed polynomial in $N$, the
+length of its fixed data and the length of the query. Then an
+accepted point is found after $O(N(\log R_0+\log(2N)))$ iterations,
+each making at most one oracle call and $\softO(N^3)$ further
+operations in the sequential exact-scalar model. All numbers have
+polynomial height.
+\end{lemma}
+
+The pricing lemma below has no iteration cost proportional to the
+binary length of the entries. Its precision parameters are
+\[
+ \Upsilon:=2^{100\lceil\log_2(2N)\rceil},\qquad
+ J_{\rm s}:=\lceil c_{\rm s}\log_2(2N)\rceil,\qquad
+ \tau_{\rm s}:=\Upsilon^{-J_{\rm s}-4},
+\]
+where $c_{\rm s}$ is a constant fixed in the proof. Here $\Upsilon$ is
+the ratio between consecutive comparison scales, $J_{\rm s}$ the number
+of scales examined at one separation, and $\tau_{\rm s}$ the strength of
+the regularization; $\log(1/\tau_{\rm s})=O(\log^2(2N))$. The factor $100$
+in $\Upsilon$ and the fixed powers of $N$ in the proof (such as $N^{-10}$
+and $N^{12}$) are convenient choices that leave room in every comparison;
+they are not optimized and affect only constant factors.
+
+\begin{lemma}[Pricing on successive scales]\label{pc:scale}
+Fix an option bound $a\ge2$ and a rational $\varepsilon'>0$. Consider a
+list of $L_*$ winner games with at most $a$ options each, polynomial in
+$N$ in number, with $H_*=O(N^2)$ affine comparisons and rational data
+of polynomial height, and let $\exshift>0$ be rational of polynomial
+height. In $\softO((1+H_*)N(L_*+N^3))$ operations of the sequential
+exact-scalar model one can compute a rational $y$ of polynomial height
+with
+\[
+ \text{mean gain at }(y,f)\le\varepsilon'/2\qquad
+ \text{for every }f\in[-1,1]^N .
+\]
+\end{lemma}
+
+\begin{proof}
+It suffices to treat $N$ larger than a constant depending on $a$ and
+$\varepsilon'$. For smaller $N$ append unused coordinates up to that
+constant; the games ignore them, and restricting the result to the
+original coordinates preserves all payoffs. Write $V_b$ for the matrix
+whose columns are the option vectors $\mathbf e_{s_i}$ of game $b$, of
+$\ell_1$ norm at most one, and $w_b$ for its weight. We suppress $b$ in
+formulas for a single game. Put $b_0:=\binom a2$ and fix a rational
+$\xi\in(0,1)$ with $4(b_0+1)\xi\le\varepsilon'/4$. Fix $c_{\rm s}$ so
+that $(1+\xi)^{J_{\rm s}}N^{-10}>b_0+1$ for all $N$.
+
+\emph{Step 1: a normalized solve.} Let some games be \emph{active}, each
+with a nonempty option set $S$, a distribution $p$ on $S$ and a skew
+matrix $D$ on $S$ with entries in $[-1,1]$. For a price $z$ put
+$D(z)_{ij}:=D_{ij}-(\mathbf e_{s_i}-\mathbf e_{s_j})^\top z$. We claim
+that one can compute $z\in\tau_{\rm s}\Z^N$ and distributions $u$ on
+the sets $S$ with
+\begin{equation}\label{pc:normalized}
+ \|z\|_\infty\le5N^{12},\qquad
+ \Bigl\|\sum_{b\ \rm active}w_bV_b(u_b-p_b)\Bigr\|_1\le N^{-10},\qquad
+ (D(z)u)_i\le3\tau_{\rm s}\quad(i\in S),
+\end{equation}
+in every active game, using $\softO(N(L_*+N^3))$ operations.
+
+For a price $z$ let $u(z)$ be the distribution on $S$ with
+\begin{equation}\label{pc:vi}
+ (v-u)^\top\bigl(D(z)u-\tau_{\rm s}u\bigr)\le0
+ \qquad\text{for every distribution }v\text{ on }S .
+\end{equation}
+It exists by Brouwer's theorem applied to the map
+$u\mapsto\operatorname{proj}(u+D(z)u-\tau_{\rm s}u)$ onto the simplex, whose
+fixed points are exactly the solutions of~\eqref{pc:vi}. For two prices
+$z,z'$ with solutions $u,u'$, test~\eqref{pc:vi} at $z$ with $v=u'$ and
+at $z'$ with $v=u$ and add. Skew symmetry kills $u^\top D(z)u$ and
+$u'^\top D(z')u'$, and
+$D(z)-D(z')=-(V^\top\delta)\mathbf 1^\top+\mathbf1(V^\top\delta)^\top$
+with $\delta=z-z'$, so $u'^\top(D(z)-D(z'))u=\delta^\top V(u-u')$.
+Therefore
+\begin{equation}\label{pc:mono}
+ -(z-z')^\top V\bigl(u(z)-u(z')\bigr)\ge\tau_{\rm s}\|u(z)-u(z')\|_2^2 .
+\end{equation}
+This gives uniqueness and continuity. To compute $u(z)$, try every
+support $T\subseteq S$: solve $(D(z)u-\tau_{\rm s}u)_i=\kappa$ for
+$i\in T$, $\sum_{i\in T}u_i=1$, and test $u\ge0$ and
+$(D(z)u-\tau_{\rm s}u)_j\le\kappa$ off $T$. The square system is
+nonsingular: a homogeneous solution $(x,\kappa)$ has $\sum x=0$, hence
+$0=\kappa\sum x=x^\top(D(z)x-\tau_{\rm s}x)=-\tau_{\rm s}\|x\|^2$. This is
+a constant amount of work per game.
+
+Put $e:=N^{-12}$, $\lambda:=e^2/(1+\tau_{\rm s})$,
+$d(z):=\sum_{\rm active}w_bV_b(u_b(z)-p_b)$ and $F(z):=d(z)-\lambda z$.
+Testing~\eqref{pc:vi} with $v=p$ gives $p^\top D(z)u\le\tau_{\rm s}$, and
+$p^\top D(z)u=p^\top Du+z^\top V(u-p)$; hence $z^\top V(u-p)\le1+\tau_{\rm s}$ and
+$z^\top d(z)\le1+\tau_{\rm s}$, the total active weight being at most one.
+If $\|F(z)\|_2\le e$, then $t:=\lambda\|z\|_2$ satisfies
+$\lambda\|z\|^2-e\|z\|\le z^\top d(z)\le1+\tau_{\rm s}$, that is
+$t^2-et\le e^2$, so $t\le2e$, $\|d(z)\|_2\le3e$ and
+$\|d(z)\|_1\le3\sqrt Ne\le N^{-10}$; also $\|z\|_2\le2(1+\tau_{\rm s})/e$.
+Testing~\eqref{pc:vi} with a pure strategy gives
+$(D(z)u)_i\le\tau_{\rm s}(u_i-\|u\|^2)\le\tau_{\rm s}$. Rounding $z$ to
+$\tau_{\rm s}\Z^N$ while keeping $u$ changes each $(D(z)u)_i$ by at most
+$2\tau_{\rm s}$. This proves~\eqref{pc:normalized} at an accepted point.
+
+A zero $z^*$ of $F$ exists, by Brouwer's theorem for $z\mapsto
+d(z)/\lambda$ on the ball of radius $2/\lambda$, since $\|d\|_2\le2$.
+At a point with $\|F(z)\|_2>e$, by~\eqref{pc:mono},
+\[
+ (z^*-z)^\top F(z)
+ \ge\tau_{\rm s}\sum w_b\|u_b(z)-u_b(z^*)\|_2^2+\lambda\|z-z^*\|_2^2
+ \ge\frac{\tau_{\rm s}}{2a}\|F(z)\|_2^2 ,
+\]
+where the last step uses $\|F(z)\|_2=\|F(z)-F(z^*)\|_2$,
+$\|V_b\|_2\le\sqrt a$, Jensen's inequality, and $\tau_{\rm s}\lambda\le a$.
+Hence $F(z)^\top(z'-z)\ge0$ on the ball of radius $\tau_{\rm s}e/(2a)$
+about $z^*$. In the variables $z/\tau_{\rm s}$, with the normal $F(z)$
+scaled to maximum norm one, this is an oracle as in
+Lemma~\ref{pc:volumetric} with $\zeta=e/(2a)$ and $R_0$ the power of two
+in $[(2/\lambda+1)/\tau_{\rm s},2(2/\lambda+1)/\tau_{\rm s})$;
+$\log R_0=O(\log^2(2N))$. One oracle call computes all $u_b$ and sums
+by coordinate, in $\softO(L_*+N)$ operations, with heights polynomial in
+the data and the query. Lemma~\ref{pc:volumetric} gives the claimed
+cost.
+
+\emph{Step 2: the state.} We keep a current price $y$, initially zero.
+Each game has nested sets $\emptyset\ne C\subseteq S$ of options and a
+distribution $p$ on $S$. Initially $C=S$ is the set of all options and
+$p$ is concentrated on the outside option. A comparison $\{i,j\}$ of a
+game is \emph{tracked} if $i,j\in S$ and at least one of them is in
+$C$. A game is active until it is \emph{ignored} or \emph{retired};
+then its last distribution is frozen. The aggregate
+$\sum_bw_bV_bp_b$ over all games, with frozen distributions for
+inactive ones, starts at zero, since $\mathbf e_\bot=0$.
+
+\emph{Step 3: translation.} List the tracked comparisons, one
+orientation each, with their current residuals
+$A_{ij}-(\mathbf e_{s_i}-\mathbf e_{s_j})^\top y$ as a vector $a_0$ and
+their rows $(\mathbf e_{s_i}-\mathbf e_{s_j})^\top$ as a matrix $B_{\rm tr}$.
+Every row is $\pm\mathbf e_k\pm\mathbf e_l$, $\pm\mathbf e_k$,
+$\pm2\mathbf e_k$ or zero, and equal affine comparisons give equal
+rows. We construct a linear map $T_0$, depending only on $B_{\rm tr}$, with
+\begin{equation}\label{pc:pseudo}
+ B_{\rm tr}T_0B_{\rm tr}=B_{\rm tr},\qquad\|T_0\|_{\infty\to\infty}\le3N .
+\end{equation}
+Consider the graph on coordinates whose edges are the rows with two
+coordinates, and fix a spanning forest. In each tree with root $r$,
+the equations of the tree edges express every coordinate as $\pm z_r$
+plus a signed sum of at most $N-1$ right sides. Substituting into any
+other row of the component gives a coefficient of $z_r$ in
+$\{0,\pm1,\pm2\}$. If some row has a nonzero coefficient, solve it for
+$z_r$; otherwise set $z_r=0$. Set coordinates in no row to zero. If
+$B_{\rm tr}z=a_0$ is solvable, every solution satisfies the tree equations and
+the chosen row, hence agrees with ours on the root and thus everywhere,
+and in a component without such a row the other equations do not
+involve $z_r$. This proves the first identity. The root value is at
+most $(2N-1)\|a_0\|_\infty$ in absolute value and every other coordinate
+adds at most $(N-1)\|a_0\|_\infty$, which proves the norm bound. Since
+$(I-B_{\rm tr}T_0)B_{\rm tr}=0$ and rows have $\ell_1$ norm at most two, the residual
+after the translation $y\leftarrow y+T_0a_0$ satisfies, with
+$\ell_{\rm r}$ its maximum absolute value and $R'=\|a_0\|_\infty$,
+\begin{equation}\label{pc:translation}
+ \ell_{\rm r}\le(1+6N)R',\qquad \ell_{\rm r}\le(1+6N)\|a_0-B_{\rm tr}z'\|_\infty\quad\text{for all }z' .
+\end{equation}
+The rule uses $\softO(H_*+N)$ operations on the distinct rows.
+
+\emph{Step 4: a stage.} After the translation, if $\ell_{\rm r}=0$ we finish with
+the present distributions. Otherwise let $D$ be the matrix of tracked
+residuals divided by $\ell_{\rm r}$, completed by skew symmetry and with zeros on
+untracked pairs of $S$, and apply Step 1. Add $\ell_{\rm r}z$ to $y$. Every
+tracked residual becomes $\ell_{\rm r}D(z)_{ij}$. By~\eqref{pc:translation} with
+$z'=\ell_{\rm r}z$, some tracked pair has $|D(z)_{ij}|\ge1/(1+6N)\ge\Upsilon^{-1}$.
+If $\ell_{\rm r}\le\exshift\Upsilon^{J_{\rm s}+1}$, we finish with $p:=u$ in every
+active game. Otherwise, for $1\le j\le J_{\rm s}$ use the threshold
+$t_j:=\Upsilon^{-1-j}$; note $t_j\ell_{\rm r}>\exshift$. At threshold $t$ a tracked
+pair is \emph{small} if $|D(z)_{ij}|\le t$, \emph{large} if
+$|D(z)_{ij}|\ge\Upsilon t$, and \emph{intermediate} otherwise. Let
+$m_j$ and $l_j$ be the total game weight of intermediate and of large
+tracked pairs at $t_j$, counting each pair once. A pair large at
+$t_j$ or intermediate at $t_j$ is large at $t_{j+1}$, so
+$l_{j+1}\ge l_j+m_j$. If $m_j>\xi(l_j+N^{-10})$ for every $j$, then
+$l_{J_{\rm s}+1}+N^{-10}>(1+\xi)^{J_{\rm s}}N^{-10}>b_0+1$, which is
+impossible since a game has at most $b_0$ pairs. Choose a $j$ with
+$m_j\le\xi(l_j+N^{-10})$, put $t:=t_j$, and do the following.
+\begin{enumerate}[label=(\roman*)]
+\item Ignore every active game with an intermediate tracked pair,
+freezing its $u$. Their weight is at most $m_j$.
+\item In every remaining game remove from $C$ every option that loses a
+large comparison, that is, has $D(z)_{ki}\le-\Upsilon t$ for some
+tracked $\{i,k\}$. If $C$ becomes empty, retire the game, freezing
+its $u$. Let $C'$ be the remaining candidates.
+\item Let $S'$ be the set of options of $S$ whose comparisons with every
+member of $C'$ are small. Then $C'\subseteq S'$, since two candidates
+cannot have a large mutual comparison. An option of $S\setminus S'$
+loses a large comparison to some $i\in C'$. All comparisons of such an
+$i$ with $S$ are tracked and at least $-t$, so by~\eqref{pc:normalized}
+$\Upsilon t\sum\{u_k:D(z)_{ik}\ge\Upsilon t\}-t\le3\tau_{\rm s}$, and the
+mass of $u$ outside $S'$ is at most $a(3\tau_{\rm s}+t)/(\Upsilon t)\le4a/\Upsilon$.
+Restrict $u$ to $S'$, renormalize, and round to a distribution on the
+grid $N^{-20}\Z$ by flooring and distributing the remaining units. This
+is the new $p$; replace $C,S$ by $C',S'$.
+\end{enumerate}
+Afterwards all tracked pairs are small. Every tracked copy of an affine
+comparison has the same residual, so the copies of a large comparison
+all become untracked; some comparison was large, so each stage removes
+at least one affine comparison from the tracked set, which only
+shrinks. Thus there are at most $H_*$ stages before the final one.
+Each tracked occurrence is counted in some $l_j$ at most once, so these
+masses sum to at most $b_0$, and the ignored weight is at most
+$\xi(b_0+H_*N^{-10})\le2\xi b_0$ for large $N$.
+
+\emph{Step 5: irreversibility.} A stage starting with residual bound
+$R'$ moves $y$ by at most $3NR'+5N^{12}(1+6N)R'\le N^{14}R'$ in maximum
+norm, by~\eqref{pc:pseudo}, \eqref{pc:translation}
+and~\eqref{pc:normalized}. The next stage starts with residual bound at
+most $t\ell_{\rm r}\le\Upsilon^{-2}(1+6N)R'\le R'/2$. Hence after a separation at
+threshold $t$ the price moves by at most $2N^{14}t\ell_{\rm r}$ in total, and a
+comparison changes by at most $4N^{14}t\ell_{\rm r}$; the shift $\exshift f$
+changes it by at most $2\exshift<2t\ell_{\rm r}$. A comparison that was large at
+the separation has absolute value at least $\Upsilon t\ell_{\rm r}>(4N^{14}+2)t\ell_{\rm r}$, so
+its sign at the final $y+\exshift f$ is the same, for every $f$. In
+particular an option removed from $C$ or from $S$ loses to some option
+at the final price, and cannot be a winner. Retired games have no
+winner.
+
+\emph{Step 6: the gain.} Per stage the aggregate changes in $\ell_1$ by
+at most $N^{-10}+8a/\Upsilon+2aN^{-20}$, from the solve, the
+restriction and the rounding, and the final solve adds $N^{-10}$; so its
+final $\ell_1$ norm is $o(1)$. Fix $f$. A game without a winner has
+gain $-1\le f^\top V_bp_b$. A final active game with a winner $i$ has
+$i\in C$, so all comparisons from $i$ to $S\supseteq\operatorname{supp}p$
+are tracked. Since $i$ beats every $k$ at $y+\exshift f$,
+$A(y)_{ik}\ge\exshift(\mathbf e_{s_i}-\mathbf e_{s_k})^\top f$; averaging
+over $k\sim p=u$,
+\[
+ \exshift\,(f_{s_i}-f^\top V_bp_b)\le(A(y)u)_i=\ell_{\rm r}(D(z)u)_i\le3\tau_{\rm s}\ell_{\rm r}
+ \le3\tau_{\rm s}\exshift\Upsilon^{J_{\rm s}+1},
+\]
+so the gain exceeds $f^\top V_bp_b$ by at most $3\Upsilon^{-3}$; this
+also holds if $\ell_{\rm r}=0$. An ignored game exceeds $f^\top V_bu_b$ by at most
+two. Summing, the mean gain is at most
+$\|\sum_bw_bV_bp_b\|_1+3\Upsilon^{-3}+4\xi b_0<\varepsilon'/2$ for large $N$.
+
+\emph{Costs and heights.} There are at most $H_*+1$ stages, each
+dominated by its solve. Store prices on a common denominator: the data
+have one of polynomial length, a translation multiplies it by at most
+two, and a move $\ell_{\rm r}z$ by $2/\tau_{\rm s}$. Thus each stage adds
+$O(\log^2(2N))$ bits to the denominator, and by Step 5 the numerators
+stay polynomial, since the total motion is at most $2N^{14}$ times the
+largest entry. Each normalized solve starts from these data and short
+distributions, and its internal values are not carried over.
+\end{proof}
+
+The proof also bounds the size of the output. The total motion of the
+price is at most $2N^{14}$ times the largest residual at the first
+stage, by Step~5, and the first residuals are entries of the input.
+Hence
+\begin{equation}\label{pc:scale-size}
+ \|y\|_\infty\le2N^{14}\max_{b,i,j}|A^{(b)}_{ij}|+1,
+\end{equation}
+and the common denominator of $y$ is the denominator of the data times
+an integer of $O(H_*\log^2(2N))$ bits.
+
+The linear-programming winner types are now priced as follows.
+
+\begin{lemma}[Linear-programming winner types]\label{pc:lp-winner}
+Let $q\ge3$, and consider a probe of a winner class of arity $q$ with
+the basic winner rule, in the linear-programming model. Suppose the
+block representation of the probe is given, with the quantile lists of
+a fixed length $k_{\rm qu}$ for every fresh cell
+(Section~\ref{hs:queries}). In
+\[
+ \softO\bigl(N^{5+\max(1,q-4)}\bigr)
+\]
+operations of the sequential exact-scalar model one can compute a
+rational test price $y$ satisfying~\eqref{ex:contract} on the pricing
+weights. If the historical prices and $R$ are at most $2^{B}$ in
+absolute value, then $\|y\|_\infty\le2^{B+O(\log N)}$ and the
+denominator of $y$ has $O(B+N^2\log^2(2N))$ bits; with $B=\softO(N^4)$
+the coordinates of $y$ and of $y+\exshift f$ have magnitude
+$2^{\softO(N^4)}$ and polynomial height. The post is then given by
+Lemma~\ref{ex:posting}. The gain at the realized feedback is determined
+by the two cuts of Lemma~\ref{ex:keys}(a) per axis, for the key at
+$y+\exshift f$. This applies to $\mathsf W_q$ and to
+$\mathsf W_6^{\rm ord}$, whose averaged feedback lies in $[-1,1]^N$.
+\end{lemma}
+
+\begin{proof}
+Let $a=\binom{q+1}2$. By Lemma~\ref{ex:keys}(b), at every fixed $(y,f)$
+the winner payoff is determined, on every descriptor, by a partition of
+each axis into three intervals. Lemma~\ref{pc:samples} with $C=3$ and
+$3a/k_{\rm qu}\le\varepsilon_*/4$ shows that the normalized mean gain
+of the quantile samples is within $\varepsilon_*/4$ of that of the
+pricing weights, at every $(y,f)$. There are
+$\softO(N^{q+1})k_{\rm qu}^a$ samples, since a class has $\softO(N^{q+1})$
+descriptors and each has polylogarithmically many fresh boxes; each is
+a winner game in the sense of Definition~\ref{pc:game}, with entries
+$z_{ij}+\mathbf 1_{\{j=0\}}h$. Apply Lemma~\ref{pc:labels}(b) with
+$2a\xi'\le\varepsilon_*/8$. The resulting games are determined by their
+slot tuple and one of at most $2d'-1$ values per axis, so after
+coalescing equal games by sorting there are $O(N^q)$ of them, with
+$O(N^2)$ affine comparisons. Apply Lemma~\ref{pc:sparsify}(a) with
+$\varepsilon_2=\varepsilon_*/8$; this gives $\softO(N^{2+c_q})$ games,
+$c_q=\max(1,q-4)$, whose mean gain is within $\varepsilon_*/2$ of the
+pricing weights at every $(y,f)$. Lemma~\ref{pc:scale} with
+$\varepsilon'=\varepsilon_*$ gives $y$ with mean gain at most
+$\varepsilon_*/2$ on the sparse list for every $f$, hence at most
+$\varepsilon_*$ on the pricing weights.
+
+The costs are $\softO(N^{q+1})$ for forming and sorting the samples,
+$\softO(N^{5+c_q})$ for the sparsification, and
+$\softO(N^2\cdot N\cdot(N^{2+c_q}+N^3))=\softO(N^{5+c_q})$ for the
+pricing, since $c_q\ge1$; and $N^{q+1}\le N^{5+c_q}$. The entries of the
+games are guesses plus historical prices, at most $4R+2^B$ in absolute
+value, so~\eqref{pc:scale-size} gives the bound on $\|y\|_\infty$, and
+the denominator bound follows from $H_*=O(N^2)$. The weights of the
+samples are products of multipliers and entry masses, which have
+polynomial height (Theorem~\ref{hs:lp-cost} and the remark on heights
+after it), and the later steps only sort, add and normalize them.
+\end{proof}
+
+\subsection{The signed type for linear programming}\label{pc:lps-sub}
+
+The signed row of the linear-programming schedule has a coverage that is
+not concave on $[0,1]$, so even the mean bid of a true reference need not
+be monotone, and the search of Section~\ref{pc:fps-sub} has nothing to
+test. Instead we use Lemma~\ref{sg:active-prefix}: the mean signed gain of
+every true reference is at most $c_9$ times the payoff of a winner game on
+nine draws. Winner games can be priced (Section~\ref{pc:scale-sub}). We
+let a learner over nine-slot winner games play against the signed market.
+In each round the learner's distribution is priced, which fixes a test
+price $y$, and projected ascent searches for a perturbation $v$ at which
+the signed market gains at $y+\exshift v$. If the ascent finds none, the
+round posts. Otherwise the perturbation is a loss for the learner, and
+after enough rounds the regret bound of the learner shows that the signed
+gains on the witnessed perturbations have small mean on every true
+reference while their pricing mean is substantial. The difference is
+turned into a correction.
+
+We first state the argument abstractly. Let $E$ be a finite set of
+experts with nonnegative pricing weights of positive total, and write $\EE_{\rm p}$ for the
+normalized pricing mean. Let $\mathcal S$ be a family of probability
+measures on $E$, the \emph{true laws}. Let $\mathcal B$ be a finite set
+of \emph{test games}. For every $y\in\Q^N$ and $v\in[-1,1]^N$ suppose
+given numbers $g_b(y,v)\in[-1,1]$ for $b\in\mathcal B$, and for every
+expert an affine function $f\mapsto G_e(y,v;f)$ on $\R^N$ and a number
+$V_e(y,v)$, the \emph{penalized gain}.
+
+\begin{lemma}[Temporary markets]\label{pc:temporary}
+Let $\varepsilon_{\rm sg}\in(0,1)$ and constants $\Lambda_1,\Lambda_V\ge1$,
+$c_9>0$ and $\chi\ge1$ be given, and assume the following for all $y,v$.
+\begin{enumerate}[label=(\roman*)]
+\item (Bounds.) $\|\nabla_fG_e(y,v;\cdot)\|_1\le\Lambda_1$ and
+$|V_e(y,v)|\le\Lambda_V$ for every expert.
+\item (Small penalty.) $\EE_{\rm p}\bigl[G_e(y,v;v)-V_e(y,v)\bigr]\le
+\varepsilon_{\rm sg}/4$.
+\item (Domination.) For every true law $\sigma$ there are a probability
+distribution $\pi_\sigma$ on $\mathcal B$ and a number
+$\rho_\sigma\in(0,\chi]$, neither depending on $y$ and $v$, with
+$\EE_\sigma V_e(y,v)\le\rho_\sigma c_9\,\EE_{\pi_\sigma}g_b(y,v)$.
+\item (Test pricing.) For all positive weights on $\mathcal B$ one can
+compute $y$ such that the normalized mean of $g_b(y,v)$ is at most
+$\varepsilon_1$ for every $v\in[-1,1]^N$, where
+$\varepsilon_1:=\gamma_0/(12\chi c_9)$ and $\gamma_0:=\varepsilon_{\rm sg}/4$; we
+assume $\varepsilon_1\le\frac12$.
+\end{enumerate}
+Put $\theta_{\rm w}:=\varepsilon_{\rm sg}/2$,
+$\delta:=\theta_{\rm w}/(2\Lambda_1^2)$, $L_{\rm a}:=\lceil2N/(\delta\theta_{\rm w})\rceil$,
+let $g_{\rm a}$ be the largest power of two with
+$g_{\rm a}\le\delta\theta_{\rm w}/(6N)$, and put
+$\lambda:=\varepsilon_1$, $J_{\rm w}:=\max(1,\lceil\lceil\log_2|\mathcal B|\rceil/\lambda^2\rceil)$, a
+computable upper bound for $\log|\mathcal B|/\lambda^2$, and
+$\alpha:=\min\bigl(1/(2\Lambda_V),\gamma_0/(4\Lambda_V^2)\bigr)$. The
+following attempt ends either with a post or with a correction.
+
+Start a learner with unit weights on $\mathcal B$. In each round, compute
+$y$ by (iv) for the learner's weights, and let
+$F(v;f):=\EE_{\rm p}G_e(y,v;f)$. Starting at $v_1=0$, run the ascent
+$v_{k+1}:=\mathcal R(\clip_{[-1,1]^N}(v_k+\delta a_k))$ with
+$a_k:=\nabla_fF(v_k;\cdot)$, where $\mathcal R$ rounds every coordinate to
+a nearest multiple of $g_{\rm a}$, for $k\le L_{\rm a}$. If some
+$F(v_k;v_k)>\theta_{\rm w}$, the first such $v_k$ is the round's
+\emph{witness}; multiply the weight of every $b$ by
+$1+\lambda g_b(y,v_k)$ and start the next round. Otherwise the round
+\emph{posts}.
+\begin{enumerate}[label=(\alph*)]
+\item If a round posts with price $y$ and ascent points
+$v_1,\ldots,v_{L_{\rm a}}$, then for every $f\in[-1,1]^N$ some $k$ has
+$F(v_k;f)\le\varepsilon_{\rm sg}$.
+\item If $J_{\rm w}$ rounds have witnesses $(y_k,v_k)$, let $X_e$ be the
+average of $V_e(y_k,v_k)$ over these rounds. Then the factors
+$\kappa_e:=(1-\alpha X_e)/(1-\alpha\gamma_0)$ have pricing mean at most
+one, lie in $[1-\alpha\Lambda_V,(1+\alpha\Lambda_V)/(1-\alpha\gamma_0)]$,
+and satisfy $\EE_\sigma\log\kappa_e\ge\alpha\gamma_0/2$ for every true
+law $\sigma$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) The function $F(\cdot;f)$ is affine in $f$ with gradient $a_k$ at
+$v_k$, so $F(v_k;f)-F(v_k;v_k)=a_k^\top(f-v_k)$, and
+$\|a_k\|_2\le\|a_k\|_1\le\Lambda_1$. Lemma~\ref{pc:ascent} with
+$\|f-v_1\|_2^2\le N$ gives
+\[
+ \frac1{L_{\rm a}}\sum_k\bigl(F(v_k;f)-F(v_k;v_k)\bigr)\le
+ \frac N{2\delta L_{\rm a}}+\frac{\delta\Lambda_1^2}2+\frac{3Ng_{\rm a}}{2\delta}
+ \le\frac{3\theta_{\rm w}}4 .
+\]
+Every $F(v_k;v_k)$ is at most $\theta_{\rm w}$ in a posting round, so the
+least $F(v_k;f)$ is at most $\frac74\theta_{\rm w}<\varepsilon_{\rm sg}$.
+
+(b) In every witness round, by (ii),
+$\EE_{\rm p}V_e(y_k,v_k)\ge F(v_k;v_k)-\varepsilon_{\rm sg}/4>
+\theta_{\rm w}-\varepsilon_{\rm sg}/4=\gamma_0$, so
+$\EE_{\rm p}X_e\ge\gamma_0$ and the pricing mean of $\kappa_e$ is at most
+one. The bounds on $\kappa_e$ follow from $|X_e|\le\Lambda_V$. The learner
+receives in each round losses $g_b(y_k,v_k)\in[-1,1]$ whose mean under its
+normalized weights is at most $\varepsilon_1$, by (iv). By
+Lemma~\ref{pc:mw}, every $b$ has average
+$\bar g_b\le\log|\mathcal B|/(\lambda J_{\rm w})+\lambda+\varepsilon_1\le3\lambda$.
+For a true law $\sigma$, (iii) in each round and averaging give
+$\EE_\sigma X_e\le\rho_\sigma c_9\EE_{\pi_\sigma}\bar g_b\le3\chi c_9\lambda
+=\gamma_0/4$, since $\pi_\sigma$ and $\rho_\sigma$ are the same in all
+rounds. With
+$|\alpha X_e|\le\frac12$ and $\log(1-u)\ge-u-u^2$ for $|u|\le\frac12$,
+\[
+ \EE_\sigma\log\kappa_e\ge-\alpha\EE_\sigma X_e-\alpha^2\Lambda_V^2+\alpha\gamma_0
+ \ge\alpha\gamma_0-\frac{\alpha\gamma_0}4-\frac{\alpha\gamma_0}4 .
+\]
+\end{proof}
+
+Hypothesis (iii) is used only after averaging over the rounds, which is
+why $\pi_\sigma$ and $\rho_\sigma$ must not depend on the round.
+
+We now instantiate the lemma for the signed class of
+Lemma~\ref{sg:row-lp}: arity six, rule~(L) with rates $\theta_e\in\{1,\chi\}$,
+weights $w$ and fee $\varphi$ satisfying \eqref{sg:lp-prefix} and
+\eqref{sg:lp-approx}, and $c_9$ as there. Write $S_w=\sum_\ell|w_\ell|$
+and $\bar S:=S_w+\varphi$, and put
+\[
+ c_{\rm pen}:=\bigl\lceil2\bar S+90c_9\bigr\rceil,\qquad
+ \Lambda_1:=\chi\bar S,\qquad \Lambda_V:=\chi(\bar S+c_{\rm pen}).
+\]
+For the certified row, $c_{\rm pen}=100$.
+
+\emph{Bins.} The entries are oriented by slots. For an axis $\{i,j\}$,
+$i>j$, of an expert, the \emph{oriented entry} is $A_{ij}$ if $s_j$
+precedes $s_i$ in the fixed order of slots with $\bot$ first, or if
+$s_i=s_j$, and $A_{ji}$ otherwise; its \emph{slot pair} is the
+corresponding ordered pair of slots. Fix a rational $\xi_{\rm b}>0$ and
+an integer $k_{\rm qu}$, chosen below. Form the quantile samples of
+Lemma~\ref{pc:samples}. For every slot pair pool the oriented entries of
+all samples with that slot pair, over all axes, descriptors and pivots,
+with the sample weights. Partition the line for each slot pair as in
+Lemma~\ref{pc:labels}, with $\xi_{\rm b}$ in place of $\xi'$ (a slot pair with
+no pooled entry, or with pooled mass zero, gets the single bin formed by
+the whole line), into at most
+$2\lceil1/\xi_{\rm b}\rceil-1$ \emph{bins}: singletons and open intervals
+carrying at most $\xi_{\rm b}$ of the pooled mass. Choose in every bin a
+fixed rational representative, its element for a singleton and the least
+pooled entry in it for an open bin that contains one; an unbounded open bin
+without pooled entries gets its finite endpoint shifted by one into the bin;
+an open bin without pooled entries and with two finite endpoints gets its
+exact midpoint, and the whole line gets $0$. An expert has, on each axis, the bin
+of its oriented entry.
+
+At $(y,v)$, the \emph{key} of a slot pair $(a,b)$ is
+$(\mathbf e_b-\mathbf e_a)^\top(y+\exshift v)$, with $\mathbf e_\bot=0$, so that
+an oriented entry $A$ with this slot pair has comparison sign
+$\sgn(A-(\mathbf e_b-\mathbf e_a)^\top(y+\exshift v))$ at $y+\exshift v$. The key
+is common to all experts and pivots. An expert is \emph{ambiguous} if one of
+its bins straddles the key of its slot pair. The \emph{representative order} of
+an expert orders its options by the signs of the representatives at
+$y+\exshift v$, with the priority of Definition~\ref{sg:rule}.
+
+\begin{definition}[Signed gain with ambiguity credit]\label{pc:lp-gain}
+For an expert $e$ at $(y,v)$ and $f\in\R^N$, let $G_e(y,v;f):=\theta_e\bar S$
+if $e$ is ambiguous. Otherwise, if the representative order is
+transitive, let $G_e(y,v;f)$ be the gain~\eqref{sg:bid} computed with this
+order and feedback $f$; if it is cyclic, let $G_e(y,v;f):=0$. Put
+$V_e(y,v):=G_e(y,v;v)-c_{\rm pen}\theta_e\mathbf 1\{e\text{ ambiguous}\}$.
+\end{definition}
+
+The \emph{test games} are the winner games with nine slots
+$s_1,\ldots,s_9$ in the fixed slot order, with entries chosen among the
+representatives: for every pair of positions $0\le j<i\le9$ the entry
+$A_{ij}$ is a representative of a bin of the slot pair $(s_j,s_i)$, where
+$s_0=\bot$. Their gains are the winner payoffs
+$g_b(y,v):=G_b(y,v)$ of~\eqref{ex:winner-payoff}, with the feedback
+replaced by $v$. There are $O(N^9)$ test games, and their entries take
+$O(1)$ values per slot pair, hence $O(N^2)$ affine comparisons.
+
+\begin{lemma}[The linear-programming signed type]\label{pc:lp-signed}
+Choose $\xi_{\rm b}$ and $k_{\rm qu}$ with
+$\binom72(\xi_{\rm b}+C_{\rm int}/k_{\rm qu})\le\varepsilon_{\rm sg}/(8\chi(\bar S+c_{\rm pen}))$,
+where $C_{\rm int}=2\lceil1/\xi_{\rm b}\rceil-1$, and suppose
+$\eta\chi\bar S<1$. Run attempts of Lemma~\ref{pc:temporary}, with new
+bins and test games at each attempt; after a post, select after the
+feedback $f$ a $k$ minimizing $F(v_k;f)$, take the test price
+$y+\exshift v_k$, and apply the factors
+$(1+\eta G_e(y,v_k;f))/(1+\eta\varepsilon_{\rm sg})$; after a correction,
+start a new attempt; after $K_{\rm c}:=\lceil6\chi/(\alpha\gamma_0)\rceil$
+corrections, post a price as allowed by alternative~(E) of
+Definition~\ref{sg:signed-contract} and apply no update.
+This meets Definition~\ref{sg:signed-contract} with allowance
+$\varepsilon_{\rm sg}$, correction gain $\alpha\gamma_0/2$, floor
+$1-\alpha\Lambda_V\ge\frac12$, and gains $g'_e=G_e(y,v_k;f)$, which
+satisfy $g'_e\ge g_e(y+\exshift v_k;f)$ on true experts. Moreover:
+\begin{enumerate}[label=(\alph*)]
+\item a probe makes at most $K_{\rm c}+1=O(1)$ attempts, each with at most
+$J_{\rm w}+1=O(\log N)$ rounds;
+\item the update and every correction are functions of the slot tuple,
+the copy and the bins of the expert; they lie between two positive
+constants and are determined by the cuts of Lemma~\ref{ex:keys}(a) at the
+bin endpoints pulled back to the guess axis. These thresholds are a
+bounded number per direction, each stored as an integer or an integer
+plus $\frac12$ in $[-4R,4R]$, with two integer cuts; thresholds with a
+constant outcome on $[-4R,4R]$ are not stored;
+\item the block representation is requested at a bounded number of
+quantiles and subinterval masses per fresh cell, in a bounded number of
+passes per attempt;
+\item a probe costs $\softO(N^{10})$ operations of the sequential
+exact-scalar model, apart from the history operations, and all numbers
+have polynomial height.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We verify the hypotheses of Lemma~\ref{pc:temporary}, with $E$ the
+experts of the class and $\mathcal S$ the normalized true local
+references of Definition~\ref{sg:reference}.
+
+\emph{Bounds and dominance on true experts.} If an expert is not
+ambiguous, its gain is $\theta_e$ times a sum of distinct weights with
+feedback coordinates, minus the fee, so $|G_e|\le\theta_e\bar S$ and the
+gradient has $\ell_1$ norm at most $\chi S_w$. Hence (i) holds. On a true
+expert that is not ambiguous, every representative and the true entry
+lie in a common bin that does not straddle the key, so they have the
+same signs at $y+\exshift v$; the representative order is the true order
+at $y+\exshift v$, which is transitive, and $G_e(y,v;f)=g_e(y+\exshift v;f)$.
+On an ambiguous true expert, $G_e=\theta_e\bar S\ge|g_e|$, since the
+ranks of a true expert are distinct. So $G_e\ge g_e(y+\exshift v;\cdot)$
+on true experts.
+
+\emph{Small penalty.} By Lemma~\ref{pc:labels}(a), applied to the pooled
+slot pairs, the sample weight of the experts having some entry in a
+straddling bin is at most $\binom72\xi_{\rm b}$: at most one bin per slot
+pair straddles, and the pooled masses of the slot pairs add up to
+$\binom72$ times the total. The indicator that the entry on a given axis
+lies in a straddling bin is determined by a partition of that axis into
+at most $C_{\rm int}$ intervals, so by Lemma~\ref{pc:samples} the pricing
+probability of ambiguity is at most
+$p_{\rm amb}:=\binom72(\xi_{\rm b}+C_{\rm int}/k_{\rm qu})$. Since
+$G_e(y,v;v)-V_e(y,v)=c_{\rm pen}\theta_e\mathbf 1\{\text{ambiguous}\}$, the
+penalty has pricing mean at most $c_{\rm pen}\chi p_{\rm amb}\le\varepsilon_{\rm sg}/4$.
+
+\emph{Domination.} Fix a true local reference $\sigma$ with mass
+parameter $M$, a consistent hypothesis, threshold $t$ and slot law $\mu$.
+Let $\pi_\sigma$ be the law of the test game obtained from nine
+independent draws from $\mu$, sorted in the slot order, whose entries are
+the representatives of the bins of the true entries
+\eqref{sg:true-comparisons} with threshold $t$. Let $p$ be the
+probability that the true expert of six independent draws is ambiguous;
+this event depends on the slots only, not on the marks. Index the
+comparisons of the nine draws by the draws themselves, before sorting:
+nine with ground and $36$ between pairs of draws. Each has the law of a
+comparison of the first draw with ground, respectively of the first two
+draws, among six independent draws, so it straddles with probability at most
+$p$. Since bins are attached to oriented entries, sorting does not change
+which comparisons straddle. If none straddles, the test
+game orders the drawn options as the true order at $y+\exshift v$, its
+winner is the first drawn active slot in layout order, or $\bot$, and
+its payoff equals the realized payoff $v_s$ of that slot, or $0$; otherwise
+the two payoffs differ by at most two. Taking expectations, the nine-draw
+winner payoff of Section~\ref{sg:sec-nine} with feedback $v$ is at most
+$\EE_{\pi_\sigma}g_b(y,v)+90p$. By Lemma~\ref{sg:active-prefix}, with test
+price $y+\exshift v$ and feedback $v$,
+\[
+ \frac1M\int g_e(y+\exshift v;v)\,d\sigma\le c_9\EE_{\pi_\sigma}g_b(y,v)+90c_9p .
+\]
+Under the marked tuple law, $\sigma$ has density $M/\theta_e$, so
+$M^{-1}\int\theta_e\mathbf 1\{\text{ambiguous}\}\,d\sigma=p$, and on
+ambiguous true experts $G_e-g_e\le2\theta_e\bar S$. Therefore
+\[
+ \frac1M\int V_e(y,v)\,d\sigma\le c_9\EE_{\pi_\sigma}g_b(y,v)
+ +(90c_9+2\bar S-c_{\rm pen})p\le c_9\EE_{\pi_\sigma}g_b(y,v).
+\]
+The total mass of $\sigma$ lies in $[M/\chi,M]$, so (iii) holds for the
+normalized reference with $\rho_\sigma=M/\sigma(\text{total})\le\chi$.
+
+\emph{Test pricing.} Hypothesis (iv) is Lemma~\ref{pc:scale} with option
+bound ten, after the reductions of Lemma~\ref{pc:lp-winner}: the test
+games are winner games of arity nine with at most $C_{\rm int}$ entry
+values per slot pair. Normalize the learner's weights, apply
+Lemma~\ref{pc:sparsify}(a) with $q=9$, for which $c_q=5$, and accuracy
+$\varepsilon_1/2$, which gives $\softO(N^7)$ games in
+$\softO(N^{10})$ operations, and apply Lemma~\ref{pc:scale} with
+$\varepsilon'=\varepsilon_1$, in $\softO(N^2\cdot N\cdot N^7)=\softO(N^{10})$
+operations.
+
+\emph{The contract.} By Lemma~\ref{pc:temporary}(a), after a post the
+selected $k$ has pricing mean gain $F(v_k;f)\le\varepsilon_{\rm sg}$. The
+post $Y$ of Lemma~\ref{ex:posting} at $y$ retains every comparison that
+holds weakly at $y+\exshift v_k$. The factors are positive since
+$\eta|G_e|\le\eta\chi\bar S<1$. By Lemma~\ref{pc:temporary}(b), every
+correction has pricing mean at most one, floor
+$1-\alpha\Lambda_V\ge\frac12$, and log gain $\alpha\gamma_0/2$ on every
+normalized true reference. With $K_{\rm c}=\lceil3\chi/(\alpha\gamma_0/2)\rceil$
+this is Definition~\ref{sg:signed-contract}. The number of attempts is at
+most $K_{\rm c}+1$, a constant, and an attempt has at most $J_{\rm w}+1$
+rounds, with $J_{\rm w}=O(\log N)$ since $|\mathcal B|$ is polynomial.
+This proves (a).
+
+\emph{Cuts.} The update and the corrections depend on the expert only
+through its slot tuple, its copy, and its bins: the ambiguity and the
+representative order at the finitely many pairs $(y,v)$ of the attempt
+are functions of the bins. A bin is determined by its endpoints, which
+are pooled sample entries, that is, quantiles plus historical prices.
+Pulled back to the guess axis of a descriptor, whose ground entries carry
+its own pivot price $h$, a boundary $z'+h'$ becomes $z'+h'-h$, which need
+not be an integer and need not lie in $[-4R,4R]$. Only its outcomes against
+integer guesses matter, so we record it as an integer, or as its floor
+plus $\frac12$, with the flag of a constant outcome outside $[-4R,4R]$, as
+for winner keys (Section~\ref{hs:lp}); Lemma~\ref{ex:keys}(a) then gives two
+cuts per endpoint. The bins are pooled per slot pair, so the history
+directions of a signed class are refined by the ordered slot pair and the
+orientation, and, for comparisons with the ground option only, by the
+pivot description, as in Section~\ref{hs:section}; there are still
+$\softO(N^2)$ directions, each with $O(1)$ boundaries per probe. The
+factors are between the constants of Lemma~\ref{pc:temporary}(b) and
+$(1\pm\eta\chi\bar S)/(1+\eta\varepsilon_{\rm sg})$. This proves (b).
+
+\emph{Requests and cost.} An attempt requests $k_{\rm qu}$ quantiles per
+fresh cell for the samples and, after the bins are fixed, the masses of
+the intersections of each fresh cell with the $O(1)$ bins of its
+direction. By Lemma~\ref{hs:block-rep}, the pricing weights of the
+experts with a given descriptor, fresh box and tuple of bins are the
+multiplier of the box times the product of these masses; there are
+$\softO(N^7)$ such \emph{cells}, and $G_e$ and $V_e$ are constant on each.
+Forming the samples, the bins and the cells costs $\softO(N^7)$. An
+evaluation of $F(v;\cdot)$ and its gradient computes the
+$\softO(N^2)$ keys at $y+\exshift v$ and visits every cell once, in
+$\softO(N^7)$ operations; a round makes $L_{\rm a}=O(N)$ of them, and
+rounding to the grid of step $g_{\rm a}$ takes $O(\log N)$ comparisons
+per coordinate. Updating the learner's weights costs $O(N^9)$. Test
+pricing costs $\softO(N^{10})$ per round. With $O(\log N)$ rounds per
+attempt and $O(1)$ attempts, a probe costs $\softO(N^{10})$; posting
+adds $\softO(N^6)$. The learner's weights are products of $O(\log N)$
+factors $1+\lambda g_b$, where $g_b$ is a coordinate of a grid vector, so
+they have polynomial height, and so do the $X_e$, which are averages of
+$O(\log N)$ values of $V_e$ at grid vectors. Test prices have polynomial
+height by Lemma~\ref{pc:scale} and are discarded after their comparisons
+have been read.
+\end{proof}
+
+\subsection{Proof of the cutting-plane lemma}\label{pc:volume-sub}
+
+We prove Lemma~\ref{pc:volumetric}. The method keeps a list of strict
+inequalities $a_i^\top x>b_i$, all valid on the hidden ball $\mathcal Z$,
+and a point $x$ near the minimizer of a regularized volumetric
+potential. It queries the oracle only when the potential is nearly
+minimized and all rows are significant. Each cut raises the minimum of
+the potential by a fixed amount, each deletion lowers it by much less,
+and the potential is bounded above as long as the oracle rejects. We use
+three named constants,
+\[
+ u_{\rm v}:=10^{-24},\qquad\tau_{\rm v}:=u_{\rm v}^2,\qquad
+ \theta_{\rm v}:=10^{-6}u_{\rm v}.
+\]
+The proof uses only the relations $\tau_{\rm v}=u_{\rm v}^2$ and
+$u_{\rm v}^2\le\theta_{\rm v}\le10^{-6}u_{\rm v}$, together with the
+smallness of $u_{\rm v}$; other constants with these relations would do.
+
+\emph{Padding.} It suffices to prove the lemma for $N$ larger than an
+absolute constant $N_{\rm v}$. For smaller $N$ append $N_{\rm v}-N$
+coordinates, which the oracle ignores, and return the normal with zeros
+appended. The ball of radius $\zeta/2$ about the center of $\mathcal Z$
+with zeros appended satisfies all cuts, and lies in the ball of radius
+$R_0$.
+
+\emph{Local quantities.} Put $\sigma:=R_0^{-2}$. At a point $x$ that
+satisfies all current rows strictly, let
+\[
+ r_i:=\frac{a_i}{a_i^\top x-b_i},\quad H:=\sigma I+\sum_ir_ir_i^\top,\quad
+ p_i:=r_i^\top H^{-1}r_i,\quad Q:=\sigma I+\sum_ip_ir_ir_i^\top,
+\]
+and $m_{\rm v}:=\min(\{1\}\cup\{p_i\})$. Then $0<p_i<1$, $\sum_ip_i\le N$ and
+$m_{\rm v}H\preceq Q\preceq H$. Write $\|z\|_P^2:=z^\top Pz$ for positive
+definite $P$. Since $Q\succeq m_{\rm v}H$ and $Q\succeq p_ir_ir_i^\top$,
+\begin{equation}\label{pc:row}
+ \|r_i\|_{Q^{-1}}^2\le\min(p_i/m_{\rm v},1/p_i)\le m_{\rm v}^{-1/2}.
+\end{equation}
+The potential and its gradient are
+\[
+ V(x):=\tfrac12\log\det H+\tfrac\sigma2\|x\|_2^2,\qquad
+ g(x):=\sigma x-\sum_ip_ir_i .
+\]
+For a displacement $h$ put $d_i:=r_i^\top h$. Differentiating twice
+gives the quadratic form
+$\sigma\|h\|_2^2+3\sum_ip_id_i^2-2\sum_{i,l}d_id_l(r_i^\top H^{-1}r_l)^2$.
+The double sum is the squared Frobenius norm of
+$\sum_id_iH^{-1/2}r_ir_i^\top H^{-1/2}$, hence nonnegative, and it is at
+most $\sum_ip_id_i^2$, by $2d_id_l\le d_i^2+d_l^2$ and
+$\sum_l(r_i^\top H^{-1}r_l)^2=r_i^\top H^{-1}(H-\sigma I)H^{-1}r_i\le p_i$.
+Therefore $Q\preceq\nabla^2V\preceq3Q$.
+
+\emph{The iteration.} Initially there are no rows and $x=0$. We keep the
+invariant $\|g\|_{Q^{-1}}\le\min(m_{\rm v},\tau_{\rm v})/1000$. If
+$m_{\rm v}<\tau_{\rm v}$, delete a row of least score. Otherwise query the
+oracle at $x$. If it rejects with normal $a$, add the row
+$a^\top z>a^\top x-s$, where $s>0$ is chosen so that
+$\theta:=(a/s)^\top H^{-1}(a/s)\in[\theta_{\rm v},2\theta_{\rm v}]$. The
+row is valid on $\mathcal Z$ and strict at $x$. After each change,
+recenter as described below. Write $H_0$, $Q_0$, $m_1$ and $g_0$ for the
+quantities at the same point just after the change.
+
+\emph{Changes.} We claim the following bounds, with
+$E:=10\theta_{\rm v}^{3/2}/u_{\rm v}$ for an insertion and $E:=6m_{\rm v}$ for a
+deletion:
+\begin{align*}
+ &\text{insertion:}&m_1&\ge\tau_{\rm v}/2,&\|g_0\|_{Q_0^{-1}}&\le E,&\Delta V&\ge0.4\theta_{\rm v};\\
+ &\text{deletion:}&m_1&\ge m_{\rm v},&\|g_0\|_{Q_0^{-1}}&\le E,&\Delta V&\ge-m_{\rm v},
+\end{align*}
+and $H/2\preceq H_0\preceq2H$ and $Q_0\succeq Q/2$ in both cases. For an
+insertion with $r:=a/s$, the Sherman--Morrison formula shows that the
+old scores decrease by $e_i=(r_i^\top H^{-1}r)^2/(1+\theta)$, where
+$e_i\le p_i\theta/(1+\theta)$ and $\sum_ie_i\le\theta$, and the new score
+is $\theta/(1+\theta)$. Hence $m_1\ge\min(m_{\rm v}/(1+\theta),\theta/2)\ge\tau_{\rm v}/2$
+and $Q_0\succeq Q/(1+\theta)$. For a deletion of $r$ with score $m_{\rm v}$, the
+other scores increase by $e_i=(r_i^\top H^{-1}r)^2/(1-m_{\rm v})$, where
+$e_i\le p_im_{\rm v}/(1-m_{\rm v})$ and $\sum_ie_i\le m_{\rm v}/(1-m_{\rm v})$; and
+$m_{\rm v}rr^\top\preceq m_{\rm v}^2H\preceq m_{\rm v}Q$, so $Q_0\succeq Q/2$. The change of
+the gradient consists of $\sum_ie_ir_i$ and the term of the changed row.
+By Cauchy--Schwarz, $\|\sum_ie_ir_i\|_{Q^{-1}}\le(\sum_ie_i^2/p_i)^{1/2}$,
+which is at most $\theta$, respectively $m_{\rm v}/(1-m_{\rm v})$. The changed row
+contributes $\frac\theta{1+\theta}\|r\|_{Q^{-1}}\le\theta\sqrt{\theta/\tau_{\rm v}}$
+on insertion, by $Q\succeq\tau_{\rm v}H$, and $m_{\rm v}\|r\|_{Q^{-1}}\le m_{\rm v}$ on
+deletion, by~\eqref{pc:row}. Adding the invariant bound and a factor
+$\sqrt2$ for the change of metric gives the bounds on $g_0$, since
+$\sqrt2(\tau_{\rm v}/1000+2\theta_{\rm v}+(2\theta_{\rm v})^{3/2}/u_{\rm v})\le
+10\theta_{\rm v}^{3/2}/u_{\rm v}$ and
+$\sqrt2(m_{\rm v}/1000+m_{\rm v}/(1-m_{\rm v})+m_{\rm v})\le6m_{\rm v}$. The log determinant changes
+by $\log(1+\theta)$, respectively $\log(1-m_{\rm v})$, which gives the bounds
+on $\Delta V$.
+
+\emph{Recentering.} Assume for the moment that $m_{\rm v}\ge N^{-10}$ throughout;
+we verify this below. On the ball of $Q_0$-radius $10E$ about the
+current point, every slack changes by a relative amount at most
+$\xi_{\rm v}:=10E\,m_1^{-1/4}$, by~\eqref{pc:row}. For an insertion
+$\xi_{\rm v}\le100\theta_{\rm v}^{3/2}u_{\rm v}^{-1}(\tau_{\rm v}/2)^{-1/4}<10^{-4}$,
+and for a deletion $\xi_{\rm v}\le60m_{\rm v}^{3/4}<10^{-4}$. On this ball $H$ lies
+between $(1+\xi_{\rm v})^{-2}H_0$ and $(1-\xi_{\rm v})^{-2}H_0$, the scores change
+by factors in $[((1-\xi_{\rm v})/(1+\xi_{\rm v}))^2,((1+\xi_{\rm v})/(1-\xi_{\rm v}))^2]$,
+and $Q$ lies between $0.99Q_0$ and $1.01Q_0$; so
+$Q_0/2\preceq\nabla^2V\preceq4Q_0$. Starting from the current point,
+apply $k_{\rm v}:=\lceil1000\log_2(2N)\rceil$ steps (any number with
+$(7/8)^{k_{\rm v}}\le(2N)^{-190}$ would do)
+$y\mapsto y-\frac14Q_0^{-1}\nabla V(y)$, each rounded with error at most
+$N^{-40}$ in the $Q_0$-norm. Conjugated by $Q_0^{-1/2}$, the average
+Hessian along a step has spectrum in $[\frac12,4]$, so the exact step
+multiplies the gradient by a matrix of norm at most $\frac78$, and the
+rounding adds at most $4N^{-40}$ in the dual norm. By induction, after
+$j$ steps $\|\nabla V\|_{Q_0^{-1}}\le(\frac78)^jE+32N^{-40}$, and the total
+step length is at most $2E+9k_{\rm v}N^{-40}<10E$, so all steps stay in the
+ball. At the end the gradient is at most $(2N)^{-190}E+32N^{-40}$, which
+gives the invariant at the new point for large $N$, by $m_1\ge N^{-10}$
+and the comparison of $Q$ with $Q_0$. By convexity on the ball, $V$
+decreases during recentering by at most $\|g_0\|_{Q_0^{-1}}\cdot10E\le10E^2$.
+So an insertion with its recentering raises $V$ by at least
+$0.4\theta_{\rm v}-10E^2\ge\theta_{\rm v}/3$, and a deletion with its
+recentering lowers it by at most $m_{\rm v}+360m_{\rm v}^2\le2\tau_{\rm v}$.
+
+After an insertion the least score is at least $\tau_{\rm v}/4$. After a
+deletion it is at least $m_{\rm v}(1-240m_{\rm v}^{3/4})$, by the score comparison
+with $\xi_{\rm v}\le60m_{\rm v}^{3/4}$. Thus a deletion increases $m_{\rm v}^{-3/4}$ by at
+most an absolute constant, and insertions restore $m_{\rm v}\ge\tau_{\rm v}/4$.
+Over at most $N^6$ iterations this gives $m_{\rm v}\ge N^{-10}$ for large $N$,
+which justifies the assumption. Rows are inserted only when every score
+is at least $\tau_{\rm v}$, so there are at most $1+N/\tau_{\rm v}$ rows.
+
+\emph{Termination.} At a point after recentering take any $z\in\mathcal Z$,
+and put $h:=z-x$, $d_i:=r_i^\top h$, $W:=\sum_ip_i|d_i|$ and
+$l:=\sqrt\sigma\|h\|_2$. Validity of the rows at $z$ gives $d_i\ge-1$, so
+$W\le2N+\sum_ip_id_i=2N+\sigma x^\top h-g^\top h$. Since
+$\|z\|_2\le R_0$, $\sigma x^\top h\le\frac12-\frac12l^2$. Also
+$\sum_ip_id_i^2\le W^2/m_{\rm v}$, so $\|h\|_Q\le l+W/\sqrt{m_{\rm v}}$ and
+$-g^\top h\le(m_{\rm v}/1000)(l+W/\sqrt{m_{\rm v}})$. Hence $W=O(N)$ and
+$l=O(\sqrt N)$, so $\sqrt\sigma\|x\|_2=O(\sqrt N)$ and
+$\|h\|_H\le l+W/m_{\rm v}=O(N/m_{\rm v})$. Applying this to the two ends of every
+diameter of $\mathcal Z$ gives $\|H\|_2=O((N/(m_{\rm v}\zeta))^2)$, and therefore
+$V\le O(N\log(2N))$ at every such point, using $m_{\rm v}\ge N^{-10}$ and
+$\zeta\ge1/\poly(N)$. Initially $V=-N\log R_0$. Deletions do not
+outnumber insertions, and $\theta_{\rm v}/3>2\tau_{\rm v}$. Hence the
+oracle accepts within $O(N(\log R_0+\log(2N)))$ iterations, which is
+less than $N^6$ for large $N$, since $\log R_0=\softO(N^4)$.
+
+\emph{Arithmetic.} We keep a nonsingular rational matrix $S$, initially
+$R_0I$, with $\frac12I\preceq S^\top HS\preceq2I$ at every point after
+recentering. During a change and its recentering $S$ is fixed. By the
+factor two at a change and the bounds on the ball, $S^\top HS$ stays
+between $I/5$ and $5I$, so $S^\top Q_0S$ lies between $(m_1/5)I$ and $5I$.
+We compute each step in these coordinates as
+$-\frac14(S^\top Q_0S)^{-1}S^\top\nabla V(y)$. Its Euclidean norm is
+polynomial in $N$, and we round its entries to a dyadic mesh of size at
+most $N^{-50}$, which gives the error $N^{-40}$ after mapping by $S$. The
+point is updated by adding $S$ times the rounded vector. After the
+recentering, let $C:=S^\top HS$ and factor $C=L_{\rm f}D_{\rm f}L_{\rm f}^\top$
+with $L_{\rm f}$ unit lower triangular; the pivots lie in $[\frac15,5]$.
+Compute a dyadic matrix $F$ within $N^{-10}$ of $L_{\rm f}^{-\top}D_{\rm f}^{-1/2}$
+entrywise, with $O(\log(2N))$ bits per entry, by bisection for the
+inverse square roots; then $\|F^\top CF-I\|_2<\frac12$, and $SF$ is the new
+$S$. Centers and matrices thus change by coefficients on short dyadic
+grids, and with a common power-of-two denominator their lengths grow by
+$O(\log(2N))$ bits per update. The slack $s$ of a new row is taken to be
+a power of $\frac43$; consecutive powers change $\theta$ by a factor
+$\frac{16}9<2$, and the exponent is $O(\log R_0+\log(2N))$ in absolute
+value since $\|a\|_\infty=1$ and $\sigma I\preceq H\preceq\poly(N)R_0^2I$.
+It is found by exponential and binary search on the exponent, with
+powering by squaring. The stored rows consist of oracle normals, these
+slacks and rounded points, so their heights are bounded by the oracle
+assumption, independently of earlier linear solves. All other matrices
+are recomputed from the rows and from $S$ at every step.
+
+Each step uses $O(1)$ products, inverses and triangular factorizations of
+matrices of order $N$ and sums over at most $1+N/\tau_{\rm v}$ rows, which
+take $\softO(N^3)$ operations in the sequential model (Lemma~\ref{aq:tapes}): products by
+replication, sorting by index triples and summation, and elimination by
+fraction-free pivoting, in which the scaled entries are updated by
+$(a_{kk}a_{ij}-a_{ik}a_{kj})/d$ with $d$ the preceding leading minor. All
+pivots are nonzero by positive definiteness, and Cramer's rule bounds the
+entries by minors of polynomial height. Rounding a coefficient to the
+dyadic mesh takes logarithmically many comparisons and doublings.
+\qed

@@ -1,0 +1,53 @@
+\providecommand{\Bin}{\operatorname{Bin}}
+
+\section{Envelopes and dual tests of the arity-six winner rows}\label{al:sec}
+
+This appendix gives the executed references, the expenses and the finite tests of the two arity-six winner rows of Lemmas~\ref{pr:list-row} and~\ref{pr:ordered-row}. Both rows follow the construction of Appendix~\ref{app:envelopes} for the median rows. We describe what changes and how the checkers evaluate each quantity. The notation is that of Section~\ref{pr:analysis}: in state $i$ the row has scale $G^i$, top rank $h_i=(ZG^i-1)/(B-1)$, and $m_c$ cells $(u,W]$ of equal length $h_i/m_c$, each with a child state $j$, boost $b'=\beta G^{j-i}$ and multiplier~\eqref{pr:lambda}.
+
+\subsection{Executed masses}\label{al:masses}
+
+The executed reference of a call must dominate, on each of its $r$ probes, the transfer of the child's nominal reference by $\lambda\,d\pi$, and it must be dominated by the call's own nominal reference~\eqref{pr:nominal}. Each nominal component is a product of independent draws, so we normalize it by its coefficient and bound the density of the required transfer with respect to the product law. As in Appendix~\ref{app:envelopes}, there are six kinds of components. Kinds $0$ to $3$ live at offsets $\ell\ge2$: inherited tuples, tuples whose pivot is born at the present edge, and tuples whose pivot is born one, respectively at least two, edges ahead. Kinds $4$ and $5$ are the child-local tuples at offset one, without and with a present birth. Kinds $2$ and $3$ have $a=q+1$ draws, the others $a=q$.
+
+For a cell $(u,W]$, a transferred rank $w$ in it and a number $z$ of draws among the top $w$ of the parent law, the normalized density of a transferred component is at most
+\[
+ d_z=\frac{\lambda(b')^q}{x_0}\Bigl(\frac{1/b'-u}{1-u}\Bigr)^{a-z}\times
+ \begin{cases}G^j/(h_jU_G)&\text{kind }2,\\ 1&\text{kinds }0,1,3,\end{cases}
+ \qquad
+ d_z=\frac{\lambda M_j\,d'_z}{o\,x_0}\quad\text{(kinds 4, 5)},
+\]
+where $d'_z$ is the density of the child's tuple law (Lemma~\ref{pr:tuple}) on tuples with $z$ draws in the top $W$, computed from the count densities of the second law of Lemma~\ref{pr:tuple} by the thinning formula $d'_z=\EE v_{z+Y}$ with $Y\sim\Bin(q-z,(W-u)/(1-u))$, or $d'_z=(b')^z((1-b'u)/(1-u))^{q-z}$ for the product law. Appendix~\ref{app:envelopes} proves these bounds; they use only~\eqref{pr:admissible} and the fact that the non-top multiplier divided by $b'$ decreases in $w$. Every normalized density is at most one by Lemma~\ref{pr:reserve}.
+
+The executed reference is the pointwise maximum over probes of the required densities. Its normalized mass is bounded level by level. For a level $v\in(0,1)$ call a pair (cell, count $z$) \emph{eligible} if $d_z\ge v$. The integrand exceeds $v$ only on tuples for which some eligible pair is realized, and the measure of this event, maximized over probes, is at most the least of three numbers: one; $r\sum_z T_z(W_z)$, or $r\sum_zJ_z(W_z)$ for kinds with present birth, where $W_z$ is the largest right endpoint of an eligible cell with count $z$; and $r$ times the sum over cells of $J_z(W)-J_z(u)$ for the least eligible count $z$ of the cell, multiplied by the density cap for kinds without present birth; for these kinds the last bound controls the expected integral of the eligibility indicator against $\pi$, which is what the mass bound uses (Appendix~\ref{app:env-mass}). Here
+\[
+ T_z(W)=\Pr(\Bin(a,W)\ge z),\qquad J_z(W)=\int_0^WT_z(w)\,dw=\frac{\EE(\Bin(a+1,W)-z)_+}{a+1}.
+\]
+Integrating over $v$ gives an upper bound $E_k$ on the normalized executed mass of kind $k$, valid for every component of that kind. The executed deep mass at offset $\ell$ is then bounded by
+\[
+ a_1=o\,x_0\,(E_4+f_iE_5),\qquad a_\ell=o\,x_0^\ell\Bigl(E_0+f_iE_1+\frac{FU_G}{G^i}\Bigl(\beta E_2+\sum_{k=2}^{\ell-1}\beta^kE_3\Bigr)\Bigr)\ (\ell\ge2)
+\]
+for the list row, with density cap $f_i=F/h_i$, and the sum of all offsets by the corresponding geometric series. For the ordered row the pivot coefficients are uniform in $k$ (Section~\ref{pr:rows}), there are five kinds (kinds $2$ and $3$ merge), and
+\[
+ a_1=o\,x_0\,(E_3+C_iE_4),\qquad a_\ell=o\,x_0^\ell\Bigl(E_0+C_iE_1+C_iE_2\sum_{k=1}^{\ell-1}\beta^k\Bigr)\ (\ell\ge2),\qquad C_i=\frac F{\kappa G^i}.
+\]
+
+\paragraph{Expenses.} The expense of Lemma~\ref{pr:accounting} is computed from these masses with the floors $\mathcal L_\ell$ of Section~\ref{pr:analysis}: the offsets $1$ to $6$ individually, with exit fractions $s_1,s_2,s_3$ and then $s_\infty$, and the remaining mass at the rate $-r\log(1-s_\infty)-\log s_\infty$.
+
+\subsection{The list row}\label{al:list}
+
+The data of the list row are $q=6$, $K=24$, $r=9943$, $m_c=192$, the rationals $B,\kappa,\rho,\eta,o,G,F,\alpha$ and $s_0,s_\infty,s_1,s_2,s_3$, and for each state the local mass $M_i$, the scale $\gamma_i$ of the target~\eqref{pr:target} and the allowance $P_i$. The checker evaluates the masses of Section~\ref{al:masses} with $512$ equally spaced levels, each level rounded so as to enlarge the bound. It verifies the expense bound $K_i+10^{-3}<P_i$ and the entry inequality $\gamma_i/2-P_i>2(M_i+R_i^*)\bar{\mathcal L}+10^{-3}$, with $R_i^*$ from~\eqref{pr:nominal}.
+
+For the dual test the profile is $l(z)=\log(1+\eta)-(\log(1+\eta)-\log(1-\eta))(1-z)^6$, so $d'_C=M_i(\log(1+\eta)-\log(1-\eta))((1-u)^6-(1-W)^6)$ and $L_i^*=M_il(h_i)$. The checker rounds $d'_C$ up and $c'_C$ and $\min(m_C,d'_C/b'_C)$ down to rationals with denominator $10^{26}$. Rounding in these directions can only lower the left side of~\eqref{pr:dual}. Each summand $-[d'_C-\mu_C(c'_C-v)_+]_+$, with $\mu_C=\min(m_C,d'_C/b'_C)$, is a piecewise linear function of $v$ with breakpoints $c'_C-d'_C/\mu_C$ and $c'_C$. The checker sweeps all breakpoints in increasing order with exact rational slopes and records the least value of the left side of~\eqref{pr:dual} over $v\ge0$. This minimum, plus $L_i^*$ in interval arithmetic, times $r$, exceeds $\gamma_i$; the printed charge slack is the excess. Since every $c'_C$ is positive for these data, the minimum over all breakpoints bounds the minimum over the test points of (H3).
+
+For (H4) the checker computes the largest shortfall $\Xi=\max_C\lambda_C(P_j-\alpha\gamma_j)$, which is nonpositive for all states, so (H4) is vacuous. The checker nevertheless finds the least grid point $a_0$ with $M_iS(a_0)\ge\max(\Xi,0)$ and verifies that the cells above $a_0$ without shortfall and with credit at least that of every cell with shortfall have total capacity above one.
+
+\subsection{The ordered row}\label{al:ordered}
+
+The data of the ordered row are $q=6$, $K=24$, $r=10093$, $m_c=168$, $n_{\rm ord}=11$, the rationals $B,\kappa,\rho,\eta,o,G,F$ and $s_0,s_\infty,s_1,s_2,s_3$, then for each state the local mass $M_i$, the per-probe credit $b_i$ and the allowance $K_i$, and finally $W_1,\ldots,W_5$ and $\tau_1,\ldots,\tau_5$; the checker sets $W_6=1-W_5,\ldots,W_{11}=1$ and $\tau_6=\frac12$, $\tau_{12-l}=1-\tau_l$, and verifies that both sequences increase strictly. The density cap is $C_i=F/(\kappa G^i)$. The masses of Section~\ref{al:masses} are integrated exactly over density levels: the checker sorts the pairs (cell, count) by decreasing $d_z$ and adds the contribution of each interval between consecutive values, so no level grid is needed. It verifies that the expense is below $K_i$, that $c_{i,1}=r\tau_1b_i-K_i>10^{-3}$, and, for state zero, that $c_{0,6}>2(M_0+R_0^*)\bar{\mathcal L}+10^{-3}$ with $R_0^*$ from~\eqref{pr:nominal}.
+
+\paragraph{The graded dual.} Write $\mathsf Q_{C,k}=\lambda_C(c_{j,k}-10^{-3})_+$ for $1\le k\le11$ and $\mathsf Q_{C,0}=0$. The checker rounds these credits and the local terms $M_i[H_6(W)-H_6(u)]G_k$ down to integers in units of $10^{-40}$, with $G_k=\log(1+\eta(1-2W_k))$, and verifies that $G_k$ decreases and $\mathsf Q_{C,k}$ increases in $k$. For each cell the term
+\[
+ \phi_C(y)=\min_{0\le k\le11}\Bigl\{M_i[H_6(W)-H_6(u)]G_k+C_i(W-u)(\mathsf Q_{C,k}-y)_+\Bigr\}
+\]
+of~\eqref{pr:piece} is the lower envelope of twelve functions, each constant beyond its credit. The checker computes this envelope from the largest grade downwards. On $[\mathsf Q_{C,k},\mathsf Q_{C,k+1}]$ the minimum is the least of the constant $M_i[H_6(W)-H_6(u)]G_k$ and the affine function inherited from the higher grades, so the envelope has at most one breakpoint in each such interval. The checker records the breakpoints as events and sweeps $y$ upwards in exact integer arithmetic, maintaining the slope of $y+M_i(1-h_i)^6G_{11}+\sum_C\phi_C(y)$. Its least value exceeds $b_i$ by the printed margin. The final slope is one, which confirms that the function increases beyond the last event.
+
+The function \texttt{ledger} of each checker also verifies the rate and slope inequalities $\varpi<\log A_*/\log r$ and $\hat\varpi<\log(\beta^{q+1}/\rho)/\log r$ of Table~\ref{pr:table}.

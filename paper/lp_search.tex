@@ -1,0 +1,1570 @@
+% Section: Signature searches and the linear-programming bound.
+% Label prefix: ls:
+\providecommand{\exshift}{\vartheta}
+\providecommand{\desc}{\mathfrak d}
+\providecommand{\Zr}{Z_R}
+\providecommand{\Wrow}[1]{\mathsf W_{#1}}
+\providecommand{\Srow}[1]{\mathsf S_{#1}}
+
+\section{Signature searches and the linear-programming bound}
+\label{ls:section}
+
+This section completes the proof of Theorem~\ref{thm:lp-main}. The price
+search of Sections~\ref{ex:sec}--\ref{hs:section} needs labels that are
+consistent with one integer hypothesis of demand bound $R$, where
+$\log R=\softO(N^4)$. Section~\ref{lp:section} explains why such labels
+can be computed from short logarithmic data, but the compression used
+there may have to change during the computation: a minor whose
+logarithm is not close to a signed sum of the learned logarithms
+enlarges the learned list (Lemma~\ref{lp:dissociation}). If such a
+change restarted the price search, the
+number of searches would be multiplied by $\softO(N^2)$, and exact
+recovery by coordinate restriction would multiply it by another factor
+$N$. We remove both factors.
+
+First, a lexicographic skew lift of the subspace turns the recovery of
+an exact witness into at most two computations of a full sign
+pattern, so that the linear program needs a constant number of
+\emph{signature searches} (Section~\ref{ls:sig-sub}). Second, one
+signature search uses a single budget of $\softO(N^4)$ root trials
+across all changes of the learned list. Trial answers are used only
+through their signs, and the analysis compares the experts across a
+change of scale through polytopes of demands that are consistent with
+all past labels. These polytopes are defined by learned quantities
+only. A transport map moves the integer centres of new priors from one
+scale to the next, so that progress made before a change is lost only
+up to $O(D_*)$ per stage, where $D_*=\softO(N^2)$ is the dissociation
+bound of Lemma~\ref{lp:dissociation}.
+
+We keep the notation of Section~\ref{lp:section}: slots $s=(i,\sigma)$,
+the paired subspace, reciprocal scalings and the dissociation bound
+$D_*=128(N+1)^2\lceil\log_2(N+2)\rceil$. Notation for experts, blocks
+and histories is that of Sections~\ref{ex:sec} and~\ref{hs:section}.
+All logarithms of sizes are to base two, scores and log wealth use
+natural logarithms, and all statements are for $N$ larger than a fixed
+constant; smaller instances are padded (Section~\ref{ls:sig-sub}).
+Throughout, $\softO$ hides fixed powers of $\log(N+2)$.
+
+\subsection{Signatures and a constant number of searches}
+\label{ls:sig-sub}
+
+For a subspace $V\subseteq\R^k$ its \emph{signature} has a plus at a
+coordinate $j$ if some $v\in V$ satisfies $v\ge0$ and $v_j>0$, and a
+minus otherwise. By the side decision of Section~\ref{lp:section},
+exactly one of $V$ and $V^\perp$ has such a vector at $j$. A
+\emph{signature search} for $V$ computes all $k$ signs. It is a
+special case of the price problem: in the paired subspace
+$V\times V^\perp$, a nonnegative circuit of $V$ containing $j$ is a
+hypothesis on positive slots and one of $V^\perp$ is a hypothesis on
+negative slots, so a price meeting all positive demands of such
+circuits has the sign of the signature at every coordinate. The next
+lemma shows that signatures also give exact witnesses.
+
+Let $C\subseteq\R^{n_0}$ be given by a row basis and let $i$ be a
+coordinate. For real $t>0$ put
+$\mathbf g(t):=(t,t^2,\ldots,t^{n_0})^\top$ and
+\[
+ \mathcal D_t:=\bigl\{\bigl(x,\ w+x_i\,\mathbf g(t)-(\mathbf g(t)^\top x)\,
+ \mathbf e_i\bigr):\ x\in C,\ w\in C^\perp\bigr\}\subseteq\R^{2n_0}.
+\]
+The map $x\mapsto x_i\mathbf g(t)-(\mathbf g(t)^\top x)\mathbf e_i$ is
+given by the skew-symmetric matrix
+$\mathbf g(t)\mathbf e_i^\top-\mathbf e_i\mathbf g(t)^\top$. Hence
+$\mathcal D_t$ has dimension $n_0$, and $\mathcal D_t^\perp$ is
+$\mathcal D_t$ with its two blocks of coordinates interchanged: for
+$(x,w+Kx)$ and $(w'+Kx',x')$ with $K$ skew, the inner product is
+$x^\top w'+x^\top Kx'+w^\top x'+(Kx)^\top x'$, which
+vanishes since $x\perp w'$, $w\perp x'$ and
+$x^\top(K+K^\top)x'=0$; the two spaces have complementary dimensions. We use the signature of $\mathcal D_t$ for
+all sufficiently small $t>0$; the next subsection computes it without
+choosing a numerical $t$. Put
+\[
+ \mathcal P:=\{x\in C:\ x_i=1,\ x\ge0\}.
+\]
+
+\begin{lemma}[Witnesses from one signature]\label{ls:skew}
+If $\mathcal P$ is nonempty, there is a vertex $x^\star$ of $\mathcal P$
+that is the unique minimizer of $\mathbf g(t)^\top x$ on $\mathcal P$
+for all sufficiently small $t>0$. For such $t$ the signature of
+$\mathcal D_t$ has a plus at coordinate $i$ of the first block if and
+only if $\mathcal P\neq\emptyset$. In that case the plus signs of the
+first block are exactly $\supp(x^\star)$, and the vectors of $C$ that
+vanish outside $\supp(x^\star)$ form the line $\R x^\star$.
+\end{lemma}
+
+\begin{proof}
+If $\mathcal P$ is nonempty, every nonempty sublevel set of the linear
+cost on $\mathcal P$ is compact, since $\mathbf g(t)>0$ and
+$\mathcal P$ lies in the nonnegative orthant. So the minimum is
+attained on a face, and also at a vertex. The cost difference of two
+distinct vertices is a nonzero polynomial in $t$ without constant
+term, because the vectors differ in some coordinate. Among the
+finitely many vertices one is therefore strictly cheapest for all
+sufficiently small $t>0$; this is $x^\star$, and it is the unique
+minimizer since a minimizing face with two vertices would contain two
+minimizing vertices.
+
+Let $\mathcal P\ne\emptyset$ and let $x$ minimize the cost. Linear
+programming duality for $\min\{\mathbf g(t)^\top x: x\in C,\ x_i=1,\
+x\ge0\}$ gives $\lambda=\mathbf g(t)^\top x$ and $w\in C^\perp$ with
+$y:=\mathbf g(t)-\lambda\mathbf e_i+w\ge0$. Since $x_i=1$,
+$(x,y)\in\mathcal D_t$, and $(x,y)\ge0$ is positive on $\supp(x)$, in
+particular at $i$. Conversely, let $(x,y)\in\mathcal D_t$ be
+nonnegative with $x_i>0$. Then $x/x_i\in\mathcal P$, and for every
+$z\in\mathcal P$,
+\[
+ 0\le z^\top y=z^\top w+x_i\,\mathbf g(t)^\top z-(\mathbf g(t)^\top x)z_i
+ =x_i\,\mathbf g(t)^\top z-\mathbf g(t)^\top x ,
+\]
+because $z\in C\perp w$ and $z_i=1$. So $x/x_i$ is a minimizer and
+equals $x^\star$. If $x_i=0$ and $\mathcal P\ne\emptyset$, the same
+identity with $z=x^\star$ gives $\mathbf g(t)^\top x\le0$, hence $x=0$.
+Thus the plus signs of the first block are those of $x^\star$ when
+$\mathcal P\ne\emptyset$, and there are none at $i$ otherwise.
+
+Finally, if $u\in C$ vanishes outside $\supp(x^\star)$ and $u_i=0$,
+then $x^\star\pm\epsilon u\in\mathcal P$ for small $\epsilon>0$, and
+both have cost $\mathbf g(t)^\top x^\star\pm\epsilon\,\mathbf
+g(t)^\top u$. Uniqueness forces $u=0$. Hence the restriction of $C$ to
+$\supp(x^\star)$ is the line spanned by $x^\star$.
+\end{proof}
+
+When $\mathcal P$ is empty, the side decision gives a nonnegative
+vector of $C^\perp$ positive at $i$, and the lemma applied to
+$C^\perp$ finds it. Thus at most two signature searches, followed by
+one linear solve on the support, return an exact nonnegative circuit
+positive at $i$, on the side where it exists. The lexicographic
+perturbation of the cost is the classical device for making an
+optimal vertex unique~\cite[Section~11.4]{schrijver1986}.
+
+\paragraph{The original linear program.}
+For the input $\max\{c^\top x:Ax\le b\}$, with $m$ inequalities and
+$n$ variables, execute the following exact feasibility computations.
+\begin{enumerate}
+\item Test $Ax\le b$. Return its Farkas certificate if infeasible;
+      otherwise retain a feasible point.
+\item Test $Ar\le0$ and $c^\top r\ge1$. A feasible solution is an
+      improving ray, which is returned with the retained feasible point.
+\item Otherwise solve
+\[
+ Ax\le b,\quad y\ge0,\quad A^\top y=c,\quad
+ b^\top y=c^\top x,\quad b-Ax+y>0.
+\]
+      Return the resulting strictly complementary primal--dual pair.
+\end{enumerate}
+Duality and strict complementarity guarantee feasibility in the last
+case. Equalities are eliminated before homogenization. In any system of
+$p$ weak inequalities in free variables, use the slack subspace
+\[
+ C=\{(\alpha b-Ax,\alpha):x\text{ free},\ \alpha\in\mathbb R\}
+   \subseteq\mathbb R^{p+1}.
+\]
+A nonnegative witness positive at the last coordinate yields a feasible
+point by division by $\alpha$. A witness in its orthogonal complement
+has the form $(y,-b^\top y)$ with $A^\top y=0$, and yields
+$y\ge0$, $b^\top y<0$. Its circuit support has at most
+$1+\operatorname{rank}A$ inequalities, as also follows from a minimal
+positive dependence in the augmented columns.
+
+The first two slack dimensions are $m+1$ and $m+2$. After eliminating
+its equalities, the third system has $2m$ weak and $m$ strict inequalities.
+Homogenize with a variable $\alpha\ge1$ and replace every strict slack
+by a lower bound of one. Scaling a feasible strict solution proves the
+forward implication; division by $\alpha$ proves the reverse. There are
+$3m+1$ weak inequalities, so the third slack dimension is $3m+2$.
+
+Each of the three steps asks for a nonnegative circuit positive at the
+last coordinate of a slack space $C$ of ambient dimension
+$n_0\le3m+2$, or for the opposite alternative, and the witness
+returned by Lemma~\ref{ls:skew} is such a circuit. So at most six
+signature searches are needed, each for a lifted space
+$\mathcal D_t\subseteq\R^N$ with
+\[
+ N:=2n_0\le6m+4 .
+\]
+This $N$ is the dimension of the price problem below, and its paired
+space has $2N$ slots. Only a constant number of basis constructions
+and final solves involve the original dimension $m+n+2$
+(Lemma~\ref{ls:original} below). If $N$ is
+below a fixed constant $N_0$ required by the estimates of this
+section, append zero coordinates to $C$ until $2n_0\ge N_0$. This does
+not change the nonnegative vectors of $C$, and the appended
+coordinates of $C^\perp$ are free, so the witnesses at the original
+coordinates are unchanged.
+
+\begin{lemma}[Work in the original dimension]\label{ls:original}
+The elimination of the equalities of the third system, the row bases of
+$C$ and $C^\perp$ for the slack spaces of the three steps, and the final
+solves that turn a support returned by Lemma~\ref{ls:skew} into a
+nonnegative circuit and then into a Farkas certificate, a feasible point,
+an improving ray or a primal--dual pair, take $O((m+n+2)^7)$ charged
+operations in total. On rational input every intermediate value has
+polynomial height, also in the unreduced numerator--denominator
+representation.
+\end{lemma}
+
+\begin{proof}
+Put $K=3(m+n+2)$. Every matrix below has at most $K$ rows and columns.
+Clear the denominators of rational input by multiplying each row by the
+product of the denominators of its entries; then all computations below
+are ring operations on integers, so every intermediate value is an
+integer polynomial of degree polynomial in $K$ in polynomially many input entries,
+and its height is polynomial in either representation. We use four
+primitives.
+\begin{enumerate}[label=(\roman*)]
+\item \emph{Determinants.} A matrix product of order at most $K$ costs
+$\softO(K^3)$ operations on sequential tapes, as in the proof of
+Lemma~\ref{ls:leading}. The characteristic polynomial of a matrix of order
+at most $K$ follows from the traces of its first $K$ powers by the Newton
+identities, with the $j$th coefficient multiplied by $j!$, which keeps all
+values integral. Its constant term is the determinant, so a determinant
+costs $\softO(K^4)$.
+\item \emph{Independent columns.} A maximal independent set of columns of
+a matrix $G$ is found greedily: a column is added when the Gram
+determinant of the chosen columns together with it is nonzero. This is
+at most $K$ Gram matrices and determinants, $\softO(K^5)$ in total. The
+same procedure on the rows of the selected columns gives a nonsingular
+square submatrix $G[I,J]$ of order $\operatorname{rank}G$.
+\item \emph{Kernels.} With $G[I,J]$ as in (ii), the rows outside $I$ are
+combinations of the rows in $I$. For each column $f\notin J$, the vector
+$x^{(f)}$ with $x^{(f)}_f=\det G[I,J]$, with $x^{(f)}_j$ for $j\in J$ equal
+to minus the determinant of $G[I,J]$ after replacing its column $j$ by
+$G[I,f]$, and with zeros elsewhere, lies in $\ker G$ by Cramer's rule.
+These vectors form a basis of $\ker G$. They take at most $K^2$
+determinants, $\softO(K^6)$ in total.
+\item \emph{Solutions.} A solution of a consistent system $Gx=h$ is
+obtained in the same way from the system restricted to the rows $I$, as
+an integer vector divided by $\det G[I,J]$, in $\softO(K^5)$.
+\end{enumerate}
+The third system is reduced by (iv) and (iii) applied to
+$A^\top y=c$, $b^\top y-c^\top x=0$, which parametrizes its solutions as
+a particular solution plus a combination of a kernel basis, and by one
+matrix product that substitutes this parametrization into the
+inequalities. For each of the three systems, now of the form $Hx\le h$
+with $p$ inequalities, $C$ is the column space of
+$\bigl(\begin{smallmatrix}-H&h\\0&1\end{smallmatrix}\bigr)$, so (ii) gives
+a row basis of $C$ and (iii), applied to the transpose, a row basis of
+$C^\perp$. Given the support $\Sigma$ of the vertex of Lemma~\ref{ls:skew},
+the vectors of $C$ vanishing outside $\Sigma$ form a line, which (iii)
+computes as the kernel of the transposed basis restricted to the rows
+outside $\Sigma$; the case of $C^\perp$ is the same. Its generator, with
+the sign that makes it nonnegative, is the circuit. For a circuit
+$(\alpha h-Hx,\alpha)$ with $\alpha>0$, (iv) recovers $x$ and one division
+by $\alpha$ the feasible point; a circuit of $C^\perp$ is a Farkas vector
+as it stands. Undoing the parametrization costs one more product.
+These are a constant number of uses of (i)--(iv), which cost
+$\softO(K^6)\subseteq O((m+n+2)^7)$.
+\end{proof}
+
+\subsection{Leading data of symbolic minors}
+\label{ls:minors-sub}
+
+Take row bases $B$ of $C$ and $B'$ of $C^\perp$. Then
+\[
+ \begin{pmatrix} B & BK_t^\top\\ 0& B'\end{pmatrix},\qquad
+ K_t:=\mathbf g(t)\mathbf e_i^\top-\mathbf e_i\mathbf g(t)^\top,
+\]
+is a row basis of $\mathcal D_t$, and interchanging its column blocks
+gives a row basis of $\mathcal D_t^\perp$. The \emph{paired basis} is
+the block-diagonal $N\times2N$ matrix $B_W(t)$ with the first basis on
+the positive slots and the second on the negative slots. Every minor
+of $B_W(t)$ is a polynomial in $t$. A \emph{request} asks for one
+minor $M_u(t)$, indexed by its rows and columns. Its \emph{leading
+data} is zero if $M_u\equiv0$, and otherwise the pair $(k_u,\zeta_u)$
+with $\zeta_u\ne0$ and
+\[
+ M_u(t)=\zeta_u t^{k_u}(1+o(1)),\qquad
+ \log_2|M_u(t)|=k_u\log_2t+\log_2|\zeta_u|+o(1)\qquad(t\downarrow0).
+\]
+The eventual sign of $M_u$ is the sign of $\zeta_u$. Since only
+finitely many minors exist, all eventual statements hold
+simultaneously for all $t$ below some positive threshold.
+
+\begin{lemma}[Leading data]\label{ls:leading}
+The leading data of a requested minor can be computed in
+$\softO(N^4)$ charged sequential operations. The order satisfies
+$0\le k_u\le4n_0\le2N$. The coefficient $\zeta_u$ is an integer
+polynomial in the at most $N^2$ entries of $B$ and $B'$, of total
+degree at most $N$ and coefficient one-norm at most $N!(2n_0+2)^N$.
+On rational input all intermediate values have polynomial height.
+\end{lemma}
+
+\begin{proof}
+The polynomial part of the paired basis consists of the two copies of
+$BK_t^\top=(B\mathbf e_i)\mathbf g(t)^\top-(B\mathbf g(t))\mathbf
+e_i^\top$, which are rank-one terms with one constant and one
+polynomial factor of degree at most $n_0$. A square submatrix of size
+$p\le N$ therefore has the form $A+U(t)V(t)^\top$ with $A$ constant
+and $U,V$ of width $r\le4$. The determinant of
+$A+\sum_{l\le4}u_lv_l^\top$ is affine in each outer product
+$u_lv_l^\top$, and each outer product has polynomial entries of degree
+at most $n_0$ without constant term in $t$ in its polynomial factor.
+Hence $M_u$ has degree at most $4n_0$, which bounds the order.
+
+Compute the characteristic polynomials of $A^\top A$ and $AA^\top$ by
+the traces of the first $p$ powers and the Newton identities, keeping
+the $j$th coefficient multiplied by $j!$ so that all data stay
+integral after clearing the denominators of the basis. A matrix product
+of order $N$ is computed on sequential tapes in $\softO(N^3)$
+operations: for each row of the first factor, copy the row to a
+separate tape and rewind it once for each column of the transposed
+second factor, which is read sequentially; the tapes are simulated by
+Lemma~\ref{aq:tapes}. No instruction scans the whole workspace. The
+$O(N)$ products therefore take $\softO(N^4)$. Let $b$ be the multiplicity of the
+root zero, which is the nullity of $A$. If $b>r$ the rank of
+$A+UV^\top$ is below $p$ and $M_u\equiv0$. Otherwise write the
+characteristic polynomial of $A^\top A$ as $z^bq(z)$ with $q(0)\ne0$.
+By the spectral theorem $q(A^\top A)=q(0)\Pi_R$, where $\Pi_R$ is the
+orthogonal projector onto $\ker A$, since $q$ vanishes at the nonzero
+eigenvalues. Select greedily $b$ coordinate vectors whose images under
+$\Pi_R$ are independent, testing independence by Gram determinants of
+order at most four, and let $F$ be the matrix of these coordinate
+vectors; choose $E$ in the same way for the left kernel. Then
+$A':=A+EF^\top$ is nonsingular. Indeed, if $A'v=0$, projecting onto
+$\ker A^\top$ annihilates $Av$, so $\Pi_LE\,(F^\top v)=0$ and hence
+$F^\top v=0$, because the projected columns of $E$ are independent.
+Then $Av=0$, so $v\in\ker A$, and $F^\top v=0$ says that $v$ is
+orthogonal to the basis $\Pi_RF$ of $\ker A$; hence $v=0$.
+
+With $\widehat U=[U,-E]$ and $\widehat V=[V,F]$ we have
+$A+UV^\top=A'+\widehat U\widehat V^\top$, and the matrix determinant
+identity gives
+\[
+ M_u(t)=\det A'\cdot\det\bigl(I+\widehat V(t)^\top
+ A'^{-1}\widehat U(t)\bigr).
+\]
+Compute $\det A'$ and $A'^{-1}$ from the characteristic polynomial of
+$A'$ by the Cayley--Hamilton theorem, again in $\softO(N^4)$. The inner
+matrix has order at most eight and polynomial entries of degree
+$O(N)$; it needs $O(N^2)$ scalar products of the inverse with the
+columns of $\widehat U$ and $O(N)$ products of two polynomials of
+degree $O(N)$ per entry, which is $O(N^3)$ in total. Its determinant is
+expanded directly. A scan returns the first nonzero coefficient or
+certifies $M_u\equiv0$.
+
+For the coefficient bounds, every entry of $B_W(t)$ is a polynomial in
+$t$ and the basis entries with coefficient one-norm at most $2n_0+2$
+and degree one in the basis entries. Expanding a determinant of order
+$p\le N$ gives at most $p!$ products of $p$ entries; the coefficient of
+$t^{k_u}$ therefore has degree at most $N$ and one-norm at most
+$N!(2n_0+2)^N$. Heights stay polynomial because all products have
+bounded depth over common denominators, and the factorial scales and
+one determinant denominator are polynomial in length.
+\end{proof}
+
+\paragraph{Dissociation.}
+By Lemma~\ref{ls:leading}, every leading coefficient $\zeta_u$ is the value,
+at the vector of the at most $N^2$ entries of $B$ and $B'$, of an integer
+polynomial of degree at most $N\le(N+1)^4$ whose coefficient one-norm $H$
+satisfies $\log_2H\le\log_2(N!(2n_0+2)^N)\le2N\log_2(N+2)\le(N+1)^6$.
+Lemma~\ref{lp:dissociation}, applied with denominators $Q_u=1$, therefore
+shows that every list of proxies for values $\log_2|\zeta_u|$, each within
+$1/(8D_*)$ of its value, on which distinct subset sums differ by more than
+two, has fewer than $D_*$ members. Only the real coefficients $\zeta_u$ are
+compressed; the
+orders $k_u$ are small integers.
+
+\paragraph{Proxies.}
+Let $E=40\lceil\log_2(4N+4)\rceil$ and $e=2^{-E}$ be the calibration
+parameters of Section~\ref{lp:calibration}, and let $H_*$ be the least
+power of two with $H_*\ge2^{10}D_*/e$; thus $\log H_*=O(\log(N+2))$.
+Fix the public cutoff $T_{\rm cut}=2^{C_{\rm cut}D_*^2\lceil\log_2(2D_*)
+\rceil}$ for a sufficiently large absolute constant $C_{\rm cut}$. For a
+nonzero leading coefficient $\zeta_u$, its \emph{proxy} $v_u$ is
+$\log_2|\zeta_u|$ itself if $|\log_2|\zeta_u||\ge T_{\rm cut}$ (a
+\emph{large} proxy), and otherwise the multiple of $1/H_*$ obtained by
+the fixed rule of OpenAI~\cite[Section~5]{openai2026}, which lies
+within $1/H_*$ of $\log_2|\zeta_u|$. A small proxy is formed by
+comparing $|\zeta_u|$ or its reciprocal with successive squares of two
+up to the cutoff, extracting the integer part of the logarithm along
+the same ladder in descending order, and evaluating $\log H_*+6$ terms
+of the series $\ln z=\sum_{j\ge1}(1-1/z)^j/j$ on the normalized mantissa
+$z\in[1,2)$, whose terms decrease geometrically since $0\le1-1/z<1/2$. This takes $\softO(\log T_{\rm cut})=\softO(D_*^2)$
+operations. A \emph{sign test} decides the sign of
+$c_0+\sum_jc_jv_j$ for rational coefficients with
+$H_*\sum_j|c_j|+H_*|c_0|<T_{\rm cut}$. If all proxies involved are
+small, it is integer arithmetic on the numerators $H_*v_j$. Otherwise
+it compares $\prod_{\text{large}}|\zeta_j|^{H_*c_j}$ with
+$2^{-H_*(c_0+\sum_{\text{small}}c_jv_j)}$, using powers with exponents
+below $T_{\rm cut}$. Heights stay polynomial: if a large proxy occurs on rational
+input, then $T_{\rm cut}$ is at most the logarithm of the height of a
+leading coefficient, which is polynomial in the input length by
+Lemma~\ref{ls:leading}, so every exponent and every height stays
+polynomial. All linear tests below on proxies have coefficients of
+$O(D_*^2\log(2D_*))$ bits, and $C_{\rm cut}$ is chosen so that they are
+admissible sign tests.
+
+\subsection{Decoding a requested logarithm}
+\label{ls:decoder-sub}
+
+A \emph{learned list} is a list $v_J=(v_1,\ldots,v_s)$ of proxies of
+leading coefficients, with $s+1\le D_*$. Write $D:=D_*$ in this
+subsection only. Given a further proxy $v_u$, the decoder looks for a
+short integer vector $c$ with $v_u$ close to $c^\top v_J$.
+
+\begin{lemma}[Decoder]\label{ls:decoder}
+After a preparation depending only on $v_J$, a request with proxy
+$v_u$ either rejects or returns $c\in\Z^s$ with
+\[
+ \|c\|_1\le2^{60D},\qquad|v_u-c^\top v_J|\le2^{200D^2}.
+\]
+It does not reject if some $c^*\in\{-1,0,1\}^s$ satisfies
+$|v_u-c^{*\top}v_J|\le3$. A request costs $\softO(D^2)$ charged
+operations, excluding the formation of $v_u$. The preparation consists
+of $O(D)$ phases with $O(D^2)$ lattice reductions in total, each of
+rank at most $D$ on integer vectors of $O(D^2)$ bits, $O(D^4)$ sign
+tests, and the tables of $O(D)$ visits described in the proof.
+Repeated requests with the same proxy give the same answer.
+\end{lemma}
+
+\begin{proof}
+We use the LLL algorithm with parameter $3/4$~\cite{lll1982}. Its
+output $b_1,\ldots,b_r$ with Gram--Schmidt vectors $b_l^*$ satisfies
+$|\mu_{lk}|\le1/2$ and $\|b_{l+1}^*\|^2\ge\|b_l^*\|^2/2$, hence
+$\|b_k\|^2\le2^{l-1}\|b_l^*\|^2$ for $k\le l$. Two consequences are
+used repeatedly. If a lattice contains $r$ independent vectors of
+length at most $A$, every $\|b_l^*\|$ is at most $2^{r/2}A$, because
+some of these vectors has its last nonzero coefficient at an index
+$\ge l$, and projection onto that direction proves the bound. And if
+$\|b_1^*\|\ge1$, the left inverse of the basis matrix has norm at most
+$2^{2r}$, by inverting the unit triangular matrix of the $\mu_{lk}$.
+
+\emph{Phases.} Maintain an integral basis $U=(U_1,\ldots,U_r)$ of a
+sublattice $L\subseteq\Z^s$ with column norms at most $2^{6D}$,
+initially the identity. Put $x=\max_l|v_J^\top U_l|$, with $x=0$ if
+$r=0$, determined by sign tests. If $x\le2^{100D^2}$, stop. Otherwise
+start a phase: find dyadics $p_l$ within $2^{-1000D^2}$ of
+$v_J^\top U_l/x$ by bisection, and let $\tilde f$ be the linear
+function on $\operatorname{span}L$ with $\tilde f(U_l)=p_l$. For
+$\lambda=2^j$, $j=0,1,\ldots$, reduce the graph columns
+$(U_l,\lambda p_l)\in\R^{s+1}$, after clearing the common denominator.
+Let $J$ be the first $j$ at which some Gram--Schmidt length exceeds
+$2^{10D}$. In the reduced basis at $J$, keep the prefix through the
+last Gram--Schmidt length at most $2^{4D}$ (possibly empty), and let
+the horizontal parts of the kept columns be the next $U$. Let $k$ be
+the number of removed columns.
+
+We verify the claims about phases. The graph map is injective on
+$\operatorname{span}L$, so a unimodular change of graph columns is a
+unimodular change of the horizontal basis, and the kept columns span a
+sublattice. At $j=0$ the columns have length at most $2^{6D}+2$, so no
+Gram--Schmidt length exceeds $2^{7D}$ and $J\ge1$. Write
+$f(\cdot)=v_J^\top(\cdot)/x$ on $\operatorname{span}L$. Since the
+product of the singular values of $U$ is $\det L\ge1$ and each is at
+most $2^{7D}$, the least one is at least $2^{-7D^2}$, so
+$|\tilde f(u)-f(u)|\le2^{-900D^2}\|u\|$ for $u\in\operatorname{span}L$.
+Some column has $|p_l|\ge1/2$, so $\|\tilde f\|\ge2^{-6D-1}$ and the
+covolume of the graph lattice is
+$\det L\sqrt{1+\lambda^2\|\tilde f\|^2}\ge\lambda2^{-6D-1}$. If all
+Gram--Schmidt lengths were at most $2^{10D}$ the covolume would be at
+most $2^{10D^2}$; hence $J\le50D^2$. At $J$ the previous reduced basis,
+whose columns are shorter than $2^{11D}$, stretched by two in the last
+coordinate, gives independent vectors of length at most $2^{12D}$, so
+all reduced columns at every scale of the phase have norm at most
+$2^{14D}$. Since Gram--Schmidt lengths decrease by at most $\sqrt2$ per
+index, the last one at $J$ exceeds $2^{9D}$, so $k\ge1$ and there are at
+most $D$ phases. Each kept Gram--Schmidt length is at most $2^{5D}$, so
+the kept columns, and the next $U$, have norms at most $2^{6D}$.
+
+\emph{Total scale.} Let $\Phi(U)=\det L\cdot\max\{1,\|f\|\}$, where
+$\|f\|$ is the norm of $f$ on $\operatorname{span}L$, and $\Phi=1$ at
+rank zero. By the singular value bound,
+$1\le\Phi(U)\le2^{O(D^2)}$. At the scale $J$ the graph covolume is at
+least $\det L\cdot\lambda\|\tilde f\|\ge2^{-6D-2}\lambda\Phi(U)$. It is
+also the product of the covolume of the kept prefix and the removed
+Gram--Schmidt lengths, each at most $2^{14D}$. The kept prefix is the
+graph of $\tilde f$ over the next lattice $L'$. Its columns have last
+entries at most $2^{6D}$, so $\lambda x'/x\le2^{7D}$, where $x'$ is
+the next maximum; hence
+$\lambda\|\tilde f|_{L'}\|\le2^{7D}\|f'\|+1$, where $f'=v_J^\top(\cdot)/x'$
+on $\operatorname{span}L'$ (and $\lambda\|\tilde f|_{L'}\|\le1$ if
+$x'=0$). The prefix covolume is therefore at most
+$2^{7D+2}\Phi(U')$. Taking logarithms,
+\[
+ J\le14Dk+13D+4+\log\Phi(U')-\log\Phi(U),
+\]
+and summing over the at most $D$ phases gives $\sum J=O(D^2)$.
+
+\emph{Visits and corrections.} Within a phase, visit the positive
+multiples of $D$ below $J$ and then $J$; there are $O(D)$ visits in
+total. At a visit with scale $\lambda=2^j$ write the reduced basis as
+$[A\ S]$, where $S$ is the removed suffix if $j=J$ and is empty
+otherwise, and let $A^+=(A^\top A)^{-1}A^\top$. Maintain $c_0\in\Z^s$,
+initially zero. Under the promise of the lemma, with $c^*$ as there,
+$v:=c^*-c_0$ lies in the current lattice; we show below that
+$\|v\|\le2^{20D}$ after each visit. Choose $r\in\Z$ with
+$|r-\lambda(v_u-v_J^\top c_0)/x|\le1$ and the target $t=(-c_0,r)$. Let
+$G(v)=(v,\lambda\tilde f(v))$. Since $|v_u-v_J^\top c^*|\le3$,
+$x>2^{100D^2}$, $\lambda\le2^{51D^2}$ and $\|v\|\le2^{32D}$ on entry
+(see below), we get $|\lambda\tilde f(v)-r|\le2$ and
+$\|G(v)-t\|\le\sqrt D+2$. Descending nearest-plane rounding on the last
+$k$ columns only~\cite{babai1986} returns the exact suffix
+coefficients $a$ of $G(v)$: once the later coefficients agree, the
+error along the normalized Gram--Schmidt direction is at most
+$(\sqrt D+2)2^{-4D}<1/2$. Then compute an integer vector $b$ with
+\[
+ \|b-A^+(re-Sa)\|_\infty\le2^{2D},
+\]
+where $e$ is the last unit vector, by the chunk rule below, and add the
+horizontal part of $Sa+Ab$ to $c_0$. The new difference $v'$ lies in
+the lattice of $A$. Since $G(v)-Sa$ lies in the span of $A$, with
+$\Pi=AA^+$,
+\[
+ G(v')=G(v)-Sa-Ab=\Pi(G(v)-re)+A\bigl(A^+(re-Sa)-b\bigr),
+\]
+so $\|v'\|\le\|G(v')\|\le\|v\|+2+2^{18D}$. Over $O(D)$ visits this
+keeps $\|v\|\le2^{20D}$ and the prefix coefficients $A^+G(v')$ below
+$2^{24D}$. Entering the next visit of a phase stretches the last
+coordinate by $2^D$, and entering a new phase expresses $v$ by its
+prefix coefficients in the new $U$, with $|p_l|\le2$; in both cases
+the incoming norm is at most $2^{32D}$, as used above. Consequently
+$|r|$ and all $|a_l|$ are at most $2^{40D}$.
+
+\emph{Chunk rule.} Write each of $r,a_1,\ldots,a_k$ in signed radix
+$2^D$ with $42$ places. For the vectors $z\in\{e,-S_1,\ldots,-S_k\}$
+and places $l\le41$ precompute $b_{zl}=\lfloor2^{Dl}A^+z\rfloor$
+componentwise, and let $b$ be the sum of these vectors times the
+corresponding digits. The error is at most $42(k+1)2^D\le2^{2D}$ per
+entry. Only horizontal corrections are needed online, namely the
+horizontal parts of $Ab_{el}$ and of $Ab_{-S_m,l}+2^{Dl}S_m$; they
+have $O(D)$-bit entries.
+
+\emph{Output and rejection.} At the end, $c:=c_0$. The last prefix
+coefficients and the stopping bound give
+$|v_u-v_J^\top c|\le3+\sqrt D\,2^{24D}2^{100D^2}\le2^{200D^2}$ and
+$\|c\|_1\le D+\sqrt D\,2^{20D}\le2^{60D}$. The algorithm rejects if
+an extracted $r$ or $a_l$ exceeds $2^{40D}$, or if a final explicit
+test of the two output bounds fails. Under the promise neither
+happens; without it the answer, if any, still satisfies both bounds.
+All choices are deterministic.
+
+\emph{Implementation.} If all proxies are small, keep the integer
+$\Sigma=H_*(v_u-v_J^\top c_0)$ in a register. The products of $H_*v_J$
+with the prepared correction vectors are precomputed, so each
+correction digit updates $c_0$ by one scan of $O(D)$ entries and
+$\Sigma$ by one operation, and $r$ is an $O(D)$-bit quotient of
+$2^j\Sigma$ by $H_*x$, extracted in $O(D)$ operations by descending
+binary multiples. A suffix step is a dot product with a prepared
+Gram--Schmidt functional and one $O(D)$-bit rounding. The visit tables
+are streamed in visit order. The work is
+$O(D\sum(1+k)+\sum J)=O(D^2)$, including rewinding. If a large proxy
+occurs, the same comparisons are made multiplicatively: maintain
+$Z=2^{H_*(v_u-v_J^\top c_0)}$ and $Z^{2^j}$ as monomials in original
+leading coefficients and powers of two, advance $Z^{2^j}$ by squaring
+for the increments of $j$ only ($\sum J=O(D^2)$ squarings), extract
+$r$ by comparing with prepared powers of $2^{H_*x}$, and multiply by
+prepared powers $2^{-H_*v_J^\top w}$ and $2^{-2^jH_*v_J^\top w}$ of the
+correction vectors $w$, raised to the digits, in $O(D)$ operations per
+digit. All exponents are bounded by a fixed power of $T_{\rm cut}$, so
+the height guard applies; the scaled monomial is never reused at
+another visit. The work is again $\softO(D^2)$.
+
+\emph{Preparation.} It consists of the phases, the bisections
+($O(D)$ coordinates with $O(D^2)$ bits in each of $O(D)$ phases), the
+$\sum J=O(D^2)$ reductions of graph bases with $O(D^2)$-bit entries
+after clearing $2^{1000D^2}$, and, at each of the $O(D)$ visits, the
+Gram--Schmidt functionals, $A^+$ and the chunk tables. These come
+from $O(D^2)$ Gram cofactors of order at most $D$ with $O(D^3)$-bit
+entries and $O((k+1)D)$ roundings of $O(D)$-bit quotients; for large
+proxies they also include the prepared monomials, $O(D)$ per visit.
+\end{proof}
+
+\subsection{Stages and compressed logarithms}
+\label{ls:stages-sub}
+
+Fix one signature search. Its learned list starts empty. A request
+for a minor computes its leading data; a zero minor is answered
+exactly. For a nonzero minor it forms the proxy $v_u$ and runs the
+decoder. On acceptance with vector $c_u$, it rounds the residual to
+$\bar e_u\in H_*^{-1}\Z$ with $|\bar e_u-(v_u-c_u^\top v_J)|\le1/H_*$
+and $|\bar e_u|\le2^{200D_*^2}+1$. On rejection it appends $v_u$ to
+the learned list. The appended list is again dissociated: two distinct
+subsets that differ in the new element give a difference
+$v_u-c^\top v_J$ with $c\in\{-1,0,1\}^s$, which exceeds $2$ in absolute
+value since the decoder would otherwise have accepted. So there are
+fewer than $D_*$ rejections in a signature search. A \emph{stage} is a
+maximal period with an unchanged learned list. Put
+\[
+ \mathfrak b:=D_*^2\lceil\log_2(2D_*)\rceil^3,\qquad
+ V_*:=2^{10\mathfrak b},\qquad R:=V_*^2=2^{20\mathfrak b},
+\]
+so that $\log R=\softO(N^4)$. Integral affine forms
+$\ell(x)=c_0+\sum_{l\le s}c_lx_l$ in the comparison box
+\[
+ |c_0|\le2^{300D_*^2},\qquad |c_l|\le2^{120D_*}
+\]
+are compared at the learned proxies and at a short replacement $\phi$.
+An old form is extended by zeros when the list grows.
+
+Table~\ref{ls:scales} collects the scales of this section. Only their
+orders in $D_*$ matter for the cost; the numerical factors in the
+exponents are chosen so that each scale dominates the ones it must
+absorb by a wide margin, and they are not optimized.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{ll}
+\toprule
+scale & role\\
+\midrule
+$H_*\ge2^{10}D_*/e$ & common denominator of the proxies\\
+$T_{\rm cut}=2^{C_{\rm cut}D_*^2\lceil\log_2(2D_*)\rceil}$ & small/large cutoff for proxies; bound in sign tests\\
+$2^{6D_*}$, $2^{100D_*^2}$, $2^{-1000D_*^2}$ & basis norms, stopping value and power precision of the decoder\\
+$2^{120D_*}$, $2^{300D_*^2}$ & coefficient bounds of the comparison box\\
+$2^{200D_*}$, $2^{400D_*^2}$ & coefficient bounds of the enlarged box (Lemma~\ref{ls:center})\\
+$\mathfrak b=D_*^2\lceil\log_2(2D_*)\rceil^3$ & bit length of the replacement $\phi$\\
+$V_*=2^{10\mathfrak b}$ & middle scale of the encoded values\\
+$R=V_*^2$ & demand bound of the labels\\
+\bottomrule
+\end{tabular}
+\caption{Scales used in the signature search.}
+\label{ls:scales}
+\end{table}
+
+\begin{lemma}[Compressed logarithms]\label{ls:center}
+At every stage one can compute a rational vector $\phi$ with
+$\|\phi\|_\infty\le2^{4\mathfrak b}$ and a common denominator of
+$O(\mathfrak b)$ bits such that every form of the comparison box has
+the same sign, including zero, at $v_J$ and at $\phi$. Moreover there
+is $m_{\rm ineq}=\softO(D_*^4)$ such that for the vector $\phi'$ of any later
+stage and every form $\ell$ of the old comparison box,
+\[
+ |\ell(\phi')|\le(4m_{\rm ineq}+1)\,|\ell(\phi)|.
+\]
+\end{lemma}
+
+\begin{proof}
+Write $D=D_*$. \emph{An auxiliary vector.} Apply
+Theorem~\ref{lp:anisotropic-theorem} to $(v_J,1)$ with the bounds
+$2^{200D}$ on the first $s$ coordinates and $2^{400D^2}$ on the last
+(the \emph{enlarged box}). By the theorem, its oracle queries are linear
+forms with integer coefficients of $O(D^2)$ bits, so they are admissible sign
+tests. The product of the bounds has logarithm
+$O(D^2)$, so the integral weights have $O(D^2)$ bits; the last one is
+positive, and dividing by it gives a rational $v$ whose numerators and
+common denominator have at most $\mathfrak b$ bits. Every form of the
+enlarged box has the same sign at $v$ and at $v_J$. The rest of the
+construction uses only $v$ and bounded rational data.
+
+\emph{A short list of tests.} Write $a=(c_1,\ldots,c_s,c_0)$ for the
+coefficients of $\ell=\ell_a$ and $T$ for the diagonal matrix of the
+comparison-box bounds. At each scale $u=2^k$, $|k|\le3\mathfrak b$,
+LLL-reduce the lattice $\{(T^{-1}a,\ell_a(v)/u):a\in\Z^{s+1}\}$ and
+take the prefix through the last Gram--Schmidt length at most $2D$. By
+projecting at the last nonzero coefficient, every lattice vector of
+length at most $2D$ is in the integral span of the prefix, and the
+prefix columns have length at most $2^{2D}$. Multiply each prefix
+column $B_l$ by the power of two $m_l\ge1$ with
+$1\le m_l\|B_l\|\le2^{2D+1}$ ($m_l=1$ if $\|B_l\|\ge1$), and let $a_l$
+be the integral coefficient vector of $m_lB_l$. A lattice vector of
+length at most $2D$ has real coefficients at most $2^{5D}$ in the
+columns $m_lB_l$: in the original columns its $l$th coefficient is at
+most $2D\cdot D2^D\max_{k\ge l}\|B^*_k\|^{-1}$, and
+$\|B_l\|\le\sqrt D\,2^{D/2}\|B_k^*\|$ for $k\ge l$. If all
+$\ell_{a_l}(v)$ vanish, impose the equalities $\ell_{a_l}(x)=0$.
+Otherwise let $p=\pm\ell_{a_{l_0}}$ have the largest absolute value at
+$v$, signed so that $p(v)>0$; impose $p(x)>0$ and place every ratio
+$\ell_{a_l}(x)/p(x)$ between the two consecutive multiples of
+$2^{-12D}$ that bracket its value at $v$, closed at a grid value. The
+cleared tests lie in the enlarged box, so their signs at $v$ are their
+signs at $v_J$. There are $\softO(D^3)$ tests per stage.
+
+They force the signs of the comparison box. Let $\ell$ be in the box
+with $\ell(v)\ne0$. Then $2^{-\mathfrak b}\le|\ell(v)|\le2^{3\mathfrak
+b}$, so some scale has $u/2\le|\ell(v)|\le u$. The vector
+$(T^{-1}a,\ell(v)/u)$ has length at most $2D$, so
+$\ell=\sum_l\beta_l\ell_{a_l}$ with $|\beta_l|\le2^{5D}$, and
+$p(v)\le2^{2D+1}u$. Under the tests $\ell(x)/p(x)$ differs from
+$\ell(v)/p(v)$ by at most $D2^{5D}2^{-12D}$, which is less than
+$|\ell(v)|/p(v)\ge2^{-2D-2}$. For $\ell(v)=0$ use $u=2^{-3\mathfrak b}$:
+the prefix values satisfy $|\ell_{a_l}(v)|\le2^{-3\mathfrak b+2D+1}$,
+below the reciprocal of the denominator of $v$, so they vanish, the
+equalities were imposed, and $\ell$ vanishes wherever the tests hold.
+
+\emph{The polytope.} Take the union of the test lists of all stages
+so far, extended by zeros. Orient every strict test so that it is
+positive at $v$, require it to be at least $2^{-4\mathfrak b}$, keep the
+equalities exact, and add $|x_l|\le2^{4\mathfrak b}$. Call the
+resulting polytope $K$; it has $m_{\rm ineq}=\softO(D^4)$ inequalities. The
+vector $v$ satisfies all equalities and has slack at least
+$2^{-\mathfrak b-1}$ in every inequality, since old tests lie in the
+enlarged box and have nonzero values with denominators at most
+$2^{\mathfrak b}$ at $v$. The projection of a later polytope to the
+old coordinates lies in $K$, because the later one contains all these
+tests. By the previous paragraph, every form of the comparison box has
+constant sign, equal to its sign at $v_J$, on $K$.
+
+\emph{A central point.} For each inequality of $K$ find a point of
+$K$ whose slack in it is at least a quarter of its maximum over $K$,
+and let $\phi$ be the average of these $m_{\rm ineq}$ points. For $y\in K$ each
+slack at $y$ is at most four times its value at its point, hence at
+most $4m_{\rm ineq}$ times its value at $\phi$. Therefore
+$\phi+(\phi-y)/(4m_{\rm ineq})\in K$, and every affine form that is nonnegative
+on $K$ is at most $(4m_{\rm ineq}+1)$ times its value at $\phi$ anywhere on $K$.
+Applied to the signed forms of the old comparison box and to a later
+$\phi'$, whose old coordinates lie in $K$, this is the distortion bound.
+
+\emph{Finding the points.} Eliminate a maximal independent set of
+equalities by incremental fraction-free row reduction and substitute.
+The substitution has a common determinant denominator, and the reduced
+inequalities in the free coordinates have coefficients of at most
+$8\mathfrak b$ bits. The ball of radius $2^{-20\mathfrak b}$ around the
+free part of $v$ lies in $K$ with all slacks at least $2^{-\mathfrak
+b-2}$. For one slack $\sigma$ with maximum $M\in[2^{-\mathfrak
+b-1},2^{12\mathfrak b}]$, search over integers $k\in[-4\mathfrak
+b,12\mathfrak b]$ for the largest $k$ at which the test below
+succeeds, by binary search. The test asks for a point with
+$\sigma\ge2^k+2^{-30\mathfrak b}$ and all other slacks at least
+$2^{-30\mathfrak b}$. If $2^k\le M/2$, the combinations with weight
+$3/4$ on a maximizer and $1/4$ on the ball around $v$ show that the
+test region contains a ball of radius $2^{-20\mathfrak b-3}$, inside a
+ball of radius $2^{5\mathfrak b}$. The central-cut ellipsoid method
+with rounded arithmetic~\cite{gls1981} then finds a point in
+$O(D^2\mathfrak b)$ iterations; each iteration evaluates the $m_{\rm ineq}$
+inequalities and updates an ellipsoid with $O(D^2)$ operations rounded
+to $O(D^2\mathfrak b)$ bits. If the method finds no point within its
+iteration bound, the test fails, which is correct whenever $2^k>M/2$ is
+possible. Round the point to the mesh $2^{-50\mathfrak b}$ in the free
+coordinates, which the extra $2^{-30\mathfrak b}$ covers, and apply the
+substitution. The point of the largest successful $k$ has
+$\sigma\ge2^k>M/4$. All points share one grid and one substitution, so
+$\phi$ has a common denominator of $O(\mathfrak b)$ bits.
+\end{proof}
+
+\paragraph{Encoded logarithms.}
+For an accepted nonzero minor $u$ keep the formal expression
+\[
+ \hat\ell_u(x,\tau):=c_u^\top x+\bar e_u-k_u\tau .
+\]
+The algorithm uses the \emph{encoded value} $\hat\ell_u(\phi,V_*)$
+with the current $\phi$. The analysis uses the \emph{proof value}
+$\hat\ell_u(v_J,-\log_2t)$ at one fixed small $t>0$. Since
+$c_u^\top v_J+\bar e_u$ is within $1/H_*$ of $v_u$, which is within
+$1/H_*$ of $\log_2|\zeta_u|$, the proof value is within $3/H_*$ of
+$\log_2|M_u(t)|$ for all sufficiently small $t$. Old expressions keep
+their meaning when the list grows, because their coefficients on new
+proxies are zero. We fix $t$ once, after the computation, below the
+thresholds of the finitely many minors, paths and cycles that occur.
+
+\begin{lemma}[Sign rule]\label{ls:sign-rule}
+Consider a sum of at most $10(N+1)^3$ expressions $\pm\hat\ell_u$ of
+accepted minors and a constant in $H_*^{-1}\Z$ of absolute value at most
+$(N+1)^6$. In every stage containing all its proxies, its sign at the
+encoded evaluation $(\phi,V_*)$ equals its sign at the proof
+evaluation $(v_J,-\log_2t)$, including zero.
+\end{lemma}
+
+\begin{proof}
+Let $\kappa$ be the total coefficient of $\tau$, an integer. If
+$\kappa\ne0$, then at the encoded evaluation $|\kappa V_*|\ge2^{10\mathfrak
+b}$, while the remaining terms are at most
+$10(N+1)^3(D_*2^{60D_*}2^{4\mathfrak b}+2^{200D_*^2}+1)+(N+1)^6<2^{5\mathfrak
+b}$; at the proof evaluation the term $-\kappa\tau=\kappa\log_2t$
+dominates the fixed remainder for small $t$. Both signs are that of
+$-\kappa$. If $\kappa=0$, multiply by $H_*$: the result is an integral
+affine form in $x$ with coefficients at most
+$10(N+1)^3H_*2^{60D_*}\le2^{120D_*}$ and constant at most
+$H_*(10(N+1)^3(2^{200D_*^2}+1)+(N+1)^6)\le2^{300D_*^2}$, so
+Lemma~\ref{ls:center} applies.
+\end{proof}
+
+\subsection{Labels}
+\label{ls:labels-sub}
+
+The labels use the calibration of Lemma~\ref{lp:calibration-lemma} for
+the paired basis $B_W(t)$ at the fixed $t$, whose row space is the paired
+space $\mathcal D_t\times\mathcal D_t^\perp$, with encoded values in place
+of logarithms. Every cofactor list of that calibration fixes prefix rows
+and all but one column, so after discarding zero entries all its slots
+have the same sign: in the block-diagonal paired basis the variable
+column must complete the column count of one particular block. A request
+for a cofactor list is answered as follows. Each entry is a requested
+minor, whose zero pattern and sign at the fixed $t$ are given by its
+leading data. For a query at a grid price $Y$ the data value of a nonzero
+entry $s$ is $\rho_s:=\hat\ell_s(\phi,V_*)-Y_s$, where $Y_s=\sigma Y_i$ for
+$s=(i,\sigma)$. Maximizers, clipped differences $\omega_s$ and
+compatibility of a vector $z\in\R^N$ are then as in
+Section~\ref{lp:calibration}, with $\ell_s$ the true $\log_2$-magnitude of
+the minor of entry $s$ at the fixed $t$.
+
+\begin{lemma}[Calibration for every compatible scaling]
+\label{ls:calibration}
+For each query the calibration computes a dyadic $N\times2N$ matrix
+$B$ with an ordered set $\mathcal T$ of $N$ columns on which it is the
+identity, using $O(N^2\log(N+2))$ minor requests, $\softO(N)$ pivot
+solves of order at most $N$, and $\softO(N^3)$ further operations. For
+every $z$ compatible with the requested lists there is a row basis $M$
+of the reciprocally scaled paired space $(\mathcal D_t\times\mathcal
+D_t^\perp)D_z$ with
+\[
+ M[:,\mathcal T]=I,\qquad\|M\|_{\max}\le2,\qquad
+ \|B-M\|_{\max}\le2^{-P},
+\]
+where $P=2\lceil\log_2N\rceil+10$ as in Section~\ref{lp:calibration}.
+\end{lemma}
+
+\begin{proof}
+The answers described above are answers to requests in the sense of
+Section~\ref{lp:calibration} for the matrix $B_W(t)$, because the zero
+patterns and signs of the minors at the fixed $t$ are those of their
+leading data. Lemma~\ref{lp:calibration-lemma} applies.
+\end{proof}
+
+The ratio estimates of the calibration are evaluated on clipped
+differences rounded to $O(\log(N+2))$ fractional bits; each costs
+$\softO(1)$ after the floor of $\omega_s/e$ is extracted from the encoded
+values by Lemma~\ref{hs:arith}(a); their common denominator has
+$O(\mathfrak b)$ bits.
+
+\paragraph{Label tests.}
+Let $\varepsilon_0=1/(1024N)$ and $\delta_{\rm lab}=1/(16384N)$. With
+the matrix $B$ of Lemma~\ref{ls:calibration}, let $W_B$ be its row
+space and $\Pi_B=B^\top(BB^\top)^{-1}B$ the orthogonal projector onto
+$W_B$. For each coordinate $i$ consider the system
+\[
+ z\in W_B,\qquad -1\le z_{\mathcal T}\le1,\qquad
+ -\varepsilon_0\le z_s\le2\ \text{ for all slots }s,\qquad
+ z_{(i,+)}\ge1/4 .
+\]
+Start at $z=0$. While some inequality $\mathbf a^\top z\le\beta$ of
+the system is violated, with $\mathbf a$ a signed unit vector, replace
+$z$ by $z-\delta_{\rm lab}\Pi_B\mathbf a$; stop after
+$2+\lceil8N/\delta_{\rm lab}^2\rceil$ tests. The label of coordinate
+$i$ is $+1$ if a feasible point is found and $-1$ on timeout. A slot
+$s$ of a nonnegative circuit is \emph{visible} under a scaling $D_z$ if
+the scaled circuit has magnitude at $s$ at least one third of its
+largest magnitude.
+
+\begin{lemma}[Labels]\label{ls:labels}
+Let $z$ be compatible with the requested lists of a query. Then the
+label at every coordinate $i$ such that $(i,\sigma)$ is a visible slot
+of a nonnegative circuit, under $D_z$, equals $\sigma$. A label vector
+costs $\softO(N^6)$ charged operations, including all minor requests,
+also when the query is interrupted by a rejection.
+\end{lemma}
+
+\begin{proof}
+Let $M$ be as in Lemma~\ref{ls:calibration}. For $\xi\in[-1,1]^N$ the
+vectors $\xi B$ and $\xi M$ differ by at most
+$\delta_0:=N2^{-P}\le\varepsilon_0$ in every entry. Suppose
+$(i,+)$ is a visible slot of a nonnegative circuit, normalize the
+scaled circuit vector to maximum one, and write it as $\xi M$ with
+$\xi=$ its restriction to $\mathcal T$, so $\|\xi\|_\infty\le1$. Then
+$z^*:=\frac9{10}\xi B$ satisfies every inequality of the system with
+slack at least $\varepsilon_0/10>\delta_{\rm lab}$: its entries are
+at least $-\frac9{10}\varepsilon_0$, at most $\frac9{10}(1+\varepsilon_0)$,
+it equals $\frac9{10}\xi$ on $\mathcal T$, and its entry at $(i,+)$ is
+at least $\frac3{10}-\varepsilon_0$. For an iterate $z\in W_B$
+violating $\mathbf a^\top z\le\beta$ we have
+$(\Pi_B\mathbf a)^\top(z-z^*)=\mathbf a^\top(z-z^*)>\delta_{\rm lab}$
+and $\|\Pi_B\mathbf a\|\le1$, so the squared distance to $z^*$ falls by
+at least $\delta_{\rm lab}^2$. It starts at $\|z^*\|^2\le8N$, so a
+feasible point is found before the timeout, and the label is $+1$.
+
+Suppose instead that $(i,-)$ is a visible slot of a nonnegative
+circuit, and let $z^-=\frac9{10}\xi'B$ be the corresponding point,
+with entry at $(i,-)$ at least $\frac3{10}-\varepsilon_0$ and all
+entries at least $-\varepsilon_0$. If the test at $i$ found a feasible
+$z$, the midpoint $m=(z+z^-)/2$ would be $\xi''B$ with
+$\|\xi''\|_\infty\le1$, entries in $[-\varepsilon_0,2]$, and both
+$m_{(i,+)}$ and $m_{(i,-)}$ at least $1/10$. Every vector $y$ of the
+scaled paired space satisfies $\sum_ky_{(k,+)}y_{(k,-)}=0$, since the
+scaling is reciprocal and the two factors are orthogonal. For
+$y=\xi''M$ each product changes by at most $5\delta_0$, so
+$|\sum_km_{(k,+)}m_{(k,-)}|\le5N\delta_0\le5/1024$. But the pair at
+$i$ contributes at least $1/100$ and every other pair at least
+$-2\varepsilon_0$, so the sum is at least $1/100-1/512>5/1024$. Hence
+the test times out and the label is $-1$.
+
+\emph{Cost.} A query makes $O(N^2\log(N+2))$ requests. Each costs
+$\softO(N^4)$ for the leading data (Lemma~\ref{ls:leading}),
+$\softO(D_*^2)$ for the proxy, the decoder and the residual, and $O(D_*)$
+for the encoded value. The $\softO(N)$ pivot solves cost $\softO(N^4)$
+each by characteristic polynomials and the Cayley--Hamilton theorem,
+on matrices with $O(\log N)$-bit dyadic entries. The projector costs
+$\softO(N^4)$ in the same way. In a label test, finding a violated
+inequality scans $z$, and an update reads one column of $\Pi_B$,
+which costs $O(N^2)$ by a scan; with $O(N^3)$ tests per coordinate and
+$N$ coordinates this is $O(N^6)$. The iterates have one common
+denominator, the determinant of $BB^\top$ times that of
+$\delta_{\rm lab}$, so heights stay polynomial. A rejected request
+stops the query, whose cost so far is within the same bound.
+\end{proof}
+
+\subsection{Demand polytopes and the transport of comparisons}
+\label{ls:polytopes-sub}
+
+The algorithm never needs a hypothesis. The analysis needs, for every
+stage, demands that make all labels of that stage consistent, and a
+way to compare experts across stages. Fix a coordinate and a
+nonnegative circuit support $S$ containing it on its true side; for
+sufficiently small $t$ the nonnegative circuit supports of the paired
+space are fixed, since ranks of column sets and the relative signs of
+a minimal vector are given by eventual signs of minors. All slots of
+$S$ have one sign $\sigma$, because a circuit of $\mathcal
+D_t\times\mathcal D_t^\perp$ has minimal support and so lies in one
+factor. Let $g_i$ be the $\log_2$-magnitude of the circuit at the slot
+of $S$ at coordinate $i$, at the fixed $t$.
+
+The system of the compatibility conditions, with the encoded values
+$\hat\ell_s(\phi,V_*)$ and unknown $z$, consists of difference
+constraints in $z$ whose constants are differences of two encoded
+values plus multiples of $e$ of absolute value at most $E+1$: we write
+it as the system \emph{(C)} of a query, with $\omega_s$ replaced by the
+bracket endpoints $e\lfloor\omega_s/e\rfloor$ and $e\lceil\omega_s/e\rceil$,
+or by $-E$ below the cutoff. At the encoded evaluation $z=Y$ is
+feasible. A system of difference constraints is feasible exactly when
+every simple cycle of its constraint graph has nonnegative length:
+otherwise shortest distances from a new source joined to every vertex
+by zero edges are a solution. A simple cycle has at most $N$ edges, so
+its length is a sum of at most $2N$ expressions plus a constant of at
+most $N(E+1)$. By Lemma~\ref{ls:sign-rule}, (C) is also feasible at the
+proof evaluation, and every solution $z$ there is compatible: the proof
+values are within $3/H_*\le e/2$ of the true logarithms.
+
+\begin{lemma}[Witnesses for wrong labels]\label{ls:witness}
+If the label of a query of a completed trial is wrong at a slot $i$ of
+$S$, there are $j\in S$ and an expression $\Pi_{ij}(x,\tau)$, a signed
+sum of at most $2N$ expressions $\hat\ell_u$ of that query's lists and a
+multiple of $e$ of absolute value at most $N(E+1)$, such that
+\[
+ \Pi_{ij}(v_J,-\log_2t)>g_i-g_j+\tfrac32,\qquad
+ \Pi_{ij}(\phi,V_*)\le Y_{(i,\sigma)}-Y_{(j,\sigma)},
+\]
+with the $\phi$ of the query's stage.
+\end{lemma}
+
+\begin{proof}
+In the variables $y_k=\sigma z_k$ the system (C) is still a system of
+difference constraints. If some solution $z$ at the proof evaluation
+satisfied $y_i-y_j\le g_i-g_j+3/2$ for all $j\in S$, the scaled
+magnitude at $i$ would be at least $2^{-3/2}>1/3$ times every other,
+so $i$ would be visible and, by Lemma~\ref{ls:labels}, correctly
+labeled. Hence (C) together with these constraints is infeasible at
+the proof evaluation, and its constraint graph has a negative simple
+cycle. The added constraints are all edges into the vertex $i$, so the
+cycle uses exactly one of them, say from $j$, and a path of (C) from
+$i$ to $j$; (C) alone has no negative cycle. The path certifies
+$y_i-y_j\ge\Pi_{ij}$ for every solution of (C), where $\Pi_{ij}$ is
+minus its length, and negativity of the cycle is the first
+inequality. At the encoded evaluation $z=Y$ solves (C), which is the
+second inequality.
+\end{proof}
+
+In stage $j$ of the search let $\mathcal Q_j$ be the set of
+$a\in\R^S$ with
+\[
+ 1\le a_i\le R,\qquad a_i-a_l\le\Pi_{il}(\phi_j,V_*)-\tfrac54
+ \tag{Q}
+\]
+for every witness of Lemma~\ref{ls:witness} from every completed trial
+of stages $1,\ldots,j$, each evaluated at the current $\phi_j$. The
+polytopes are used only in the analysis.
+
+\begin{lemma}[Demand polytopes]\label{ls:polytope}
+Each $\mathcal Q_j$ is nonempty. For every $a\in\mathcal Q_j$ the
+floors $A_i=\lfloor a_i\rfloor$ are integer demands in $[1,R]$ for
+which every label of every query in the completed trials of stage $j$
+is consistent. For $p(a)=a_i$ or $p(a)=a_i-a_l$, the endpoints of
+$p(\mathcal Q_j)$ have the form
+\[
+ \Xi_{\phi_j}(\mathbf m):=mR+kV_*+\ell(\phi_j)/H_*,\qquad
+ |m|\le2,\ |k|\le(N+1)^5,\ |c_0|\le2^{220D_*^2},\ |c_l|\le2^{80D_*},
+\]
+where $\mathbf m=(m,k,c_0,c_1,\ldots,c_s)$ is integral and $\ell$ has
+coefficients $c_0,c_l$. Each endpoint is given by a path of
+constraints (Q), and the same path evaluated at a later $\phi_{j'}$
+bounds $p(\mathcal Q_{j'})$ on the same side.
+\end{lemma}
+
+\begin{proof}
+At the proof evaluation the true magnitudes satisfy
+$g_i-g_l<\Pi_{il}-3/2$, so every simple cycle of the constraints (Q)
+without the box has positive length there, by at least a quarter per
+edge. Such a cycle is a sum of at most $2N^2$ expressions and a
+constant of at most $N^2(E+1)+2N$, so by Lemma~\ref{ls:sign-rule} it
+is positive at the encoded evaluation. Shortest distances from a
+source therefore solve (Q) without the box; each edge has absolute
+value at most $\operatorname{poly}(N)V_*$, so the solution has range
+below $R-1$ and can be translated into the box.
+
+For $a\in\mathcal Q_j$ and a query of a completed trial of stage $j$
+whose label is wrong at $i\in S$, the witness gives
+$A_i-A_l<a_i-a_l+1\le\Pi_{il}(\phi_j,V_*)-\frac14<Y_{(i,\sigma)}-Y_{(l,\sigma)}$,
+so $i$ does not maximize $A-Y$ on $S$. Hence every maximizer is
+correctly labeled, which is consistency.
+
+For the endpoints, adjoin a vertex for zero with the box edges. The
+maximum of $p$ is the length of a shortest simple path between the two
+vertices of $p$, and the minimum is minus the length of one in the
+opposite direction. A simple path has at most $N+1$ edges, uses at
+most one box edge into and one out of the zero vertex, and each other
+edge is $\Pi-\frac54$ with at most $2N$ expressions, orders at most
+$2N$, decoder coefficients at most $2^{60D_*}$ and residuals at most
+$2^{200D_*^2}+1$. Clearing $H_*$ gives the stated bounds. Since later
+polytopes keep all earlier witnesses, re-evaluated, the same path still
+bounds the later image.
+\end{proof}
+
+At a change from stage $j$ to stage $j+1$ let $T_*$ be the diagonal
+matrix of the bounds on $\mathbf m$ in Lemma~\ref{ls:polytope}, and
+$\Xi_{\phi_{j+1}}$ the evaluation with zero coefficients on the newly
+learned proxy. Write $\Zr=[-4R,4R]\cap\Z$.
+
+\begin{lemma}[Moving an integer comparison]\label{ls:map}
+There is a map $\Psi_j:\Zr\to\Zr$, computed from $\phi_j$, $\phi_{j+1}$
+and the public bounds only, such that for every support $S$, every
+projection $p$ as above, all floors $A,A'$ of points of
+$\mathcal Q_j,\mathcal Q_{j+1}$ and every $u\in\Zr$,
+\[
+ 1+|p(A')-\Psi_j(u)|\le2^{O(D_*)}\bigl(1+|p(A)-u|+\operatorname{width}
+ p(\mathcal Q_j)\bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+First, for integral $\mathbf m$ with $\|T_*^{-1}\mathbf
+m\|_\infty\le2^{6D_*}$,
+\[
+ |\Xi_{\phi_{j+1}}(\mathbf m)|\le(4m_{\rm ineq}+1)\,|\Xi_{\phi_j}(\mathbf m)|.
+\]
+If $m=k=0$ this is Lemma~\ref{ls:center}, since $H_*\Xi$ is then a form
+of the comparison box. Otherwise the highest nonzero term among $mR$
+and $kV_*$ exceeds four times the sum of the lower terms at both
+evaluations, because $R=V_*^2$ and $|\ell(\phi)|/H_*\le2^{5\mathfrak b}$.
+
+For each power of two $r\le8R$ prepare an LLL basis of the lattice
+$\{(T_*^{-1}\mathbf m,\Xi_{\phi_j}(\mathbf m)/r)\}$, of rank at most
+$D_*+2$. On input $u$ run nearest-plane rounding for the target
+$(0,u/r)$ and accept the first scale at which the returned point is
+within $2^{4D_*}$ of the target; call its coefficient vector
+$\widehat{\mathbf m}$. Nearest-plane rounding is within a factor
+$2^{2D_*}$ of a closest point at this rank: at the last index where it
+differs from a closest point, the closest point has error at least half
+the Gram--Schmidt length there, and each earlier rounding error is at
+most half its own length, at most $2^{(l'-l)/2}$ times the former. The
+last scale succeeds by comparison with zero. For the vector $\mathbf m$
+of an old endpoint, any scale $r\ge\max(1,|\Xi_{\phi_j}(\mathbf m)-u|)$
+succeeds by comparison with $\mathbf m$, whose point is within
+$\sqrt{D_*+4}$ of the target. Hence $\|T_*^{-1}\widehat{\mathbf
+m}\|_\infty\le2^{4D_*}$ and
+$|\Xi_{\phi_j}(\widehat{\mathbf m})-u|\le2^{4D_*+1}(1+|\Xi_{\phi_j}(\mathbf m)-u|)$.
+Let $\Psi_j(u)$ be the nearest integer to
+$\Xi_{\phi_{j+1}}(\widehat{\mathbf m})$, clipped to $\Zr$.
+
+Let $\mathbf m_\pm$ be the endpoint vectors of $p(\mathcal Q_j)$. Both
+endpoints are within $1+|p(A)-u|+\operatorname{width}p(\mathcal Q_j)$
+of $u$, since flooring moves $p$ by less than one. Applying the
+distortion bound to $\widehat{\mathbf m}-\mathbf m_\pm$ shows that
+$\Xi_{\phi_{j+1}}(\mathbf m_\pm)$ are within
+$2^{O(D_*)}(1+|p(A)-u|+\operatorname{width}p(\mathcal Q_j))$ of
+$\Xi_{\phi_{j+1}}(\widehat{\mathbf m})$. By Lemma~\ref{ls:polytope}
+the new image $p(\mathcal Q_{j+1})$ lies between them, and $p(A')$ is
+within one of it. Rounding adds $1/2$, and clipping only moves toward
+$[-R,R]\ni p(A')$.
+\end{proof}
+
+\subsection{Trials, priors and the signature}
+\label{ls:trials-sub}
+
+\paragraph{The search.}
+A \emph{trial} is one execution of the price recursion from its root,
+with the schedule of Table~\ref{ls:runs} in
+Section~\ref{ls:cost-sub}. Its label queries are answered as in
+Section~\ref{ls:labels-sub} with the $\phi$ of the current stage. A
+rejected request interrupts the current trial. The interrupted trial
+is discarded: every weight, record and batch is restored to its state
+at the end of the last completed trial (or at the entry of the stage
+if there was none), and the next trial starts in the new stage. A
+signature search runs until $T$ trials have been completed, where $T$
+is the least odd integer at least
+$C_T(N^4+\mathfrak b+D_*^2)\lceil\log_2(2N)\rceil^2$ for a sufficiently
+large constant $C_T$. Let $x^{(1)},\ldots,x^{(T)}$ be the answers of
+the completed trials. The signature has a plus at coordinate $i$ if
+the median of the $x^{(\cdot)}_i$ is positive, and a minus otherwise.
+There are at most $T+D_*=\softO(N^4)$ trials, including interrupted
+ones.
+
+\paragraph{Classes retained at the root.}
+Classes that are not retained at the root (Lemma~\ref{hs:retention})
+restart within every trial, and nothing changes for them. For a class
+retained at the root, the initial weights of each stage are priors
+around integer \emph{centres}. For every direction of the class (an
+axis of a descriptor together with its slots and pivot data, as in
+Section~\ref{hs:section}) keep a finite set $\mathcal Z\subseteq\Zr$,
+shared by all descriptors using the direction and fixed within a stage,
+initially $\{-4R,4R\}$. For $y\in\Zr$ put
+\[
+ r_{\mathcal Z}(y):=1+\min_{u\in\mathcal Z}|y-u|,\qquad
+ \pi_{\mathcal Z}(y):=\frac{2^{-\lfloor\log_2r_{\mathcal Z}(y)\rfloor}}
+ {\sum_{y'\in\Zr}2^{-\lfloor\log_2r_{\mathcal Z}(y')\rfloor}} .
+\]
+At most $2\cdot2^\kappa$ points have a given nearest centre and
+$2^\kappa\le r_{\mathcal Z}<2^{\kappa+1}$, so
+\begin{equation}\label{ls:prior-bounds}
+ \frac1{2|\mathcal Z|(1+\lfloor\log_2(8R+1)\rfloor)\,r_{\mathcal Z}(y)}
+ \le\pi_{\mathcal Z}(y)\le\min\Bigl\{\frac2{r_{\mathcal Z}(y)},\frac12\Bigr\}.
+\end{equation}
+At the entry of a stage every expert of the class starts at the product
+of the priors of its axes. The prior is determined by the cuts at the
+midpoints between consecutive centres and at the dyadic distances in
+its definition, $O(|\mathcal Z|\log(2R))$ cuts per direction; they form
+the static cut family of Definition~\ref{ex:actual} for the stage, a
+separate batch that is never widened. Within a stage the class runs
+exactly as in Sections~\ref{ex:blocks-sub} and~\ref{hs:retention-sec},
+with the binary trial merges of Lemma~\ref{hs:retention} confined to
+the stage. At a change of stage let $\mathcal K^{\rm ret}$ be the set of
+cuts, in the direction, of the completed records of the class after
+the last widening of the stage, recorded as the integer to the left of
+each cut, including those of a last incomplete trial group. The next
+centres are
+\[
+ \mathcal Z':=\{-4R,4R\}\cup\Psi_j(\mathcal Z\cup\mathcal K^{\rm ret}),
+\]
+and no other part of the history of the stage is kept. The return
+factor of the stage, that is, the product of all factors, exits and
+discounts applied to an expert during the stage, is determined by
+$\mathcal K^{\rm ret}$ without the static cuts, since the static cuts
+change only the pricing and every recorded factor is a function of
+record cuts (Lemma~\ref{ex:keys}).
+
+\paragraph{Blocks across rejections.}
+Rejections and rollbacks never restart a class inside a block, and they
+keep the records of every class in execution order. Blocks of type (I)
+of Definition~\ref{ex:blocks} are calls inside one trial. A rollback
+removes the interrupted trial completely, so every block of type (I)
+either belongs to a completed trial and was run to its exit, or is
+removed with all its records. For a class whose blocks are groups of
+trials (type (II)), a rejection ends the current group at its last
+completed trial: the group discount of Lemma~\ref{ex:restart} is
+applied there, which is allowed because the discount does not depend on
+the realized length of the group, and the following stage starts with
+the new priors, which is a start of the class in the sense of
+Definition~\ref{ex:actual}. The static family changes only at such a
+start. The records that survive a rollback are those of the completed
+trials, in their original order, and trial merges never combine trials
+of different stages. Consequently, Lemma~\ref{ex:restart} applies to
+every block of every stage, and Lemma~\ref{ex:restart}(d) bounds the
+actual weights of a root-retained class within a stage by its total at
+the stage entry, which is at most the number of its descriptors.
+
+\paragraph{The reference.}
+The analysis integrates log returns of true experts against the root
+reference of Theorem~\ref{pr:schedule}. The demands used by the
+analysis change from stage to stage, so the integrals of different
+stages are comparable only if the reference itself does not depend on
+the demands. The next lemma proves this.
+
+\begin{lemma}[A root reference independent of the demands]
+\label{ls:reference}
+Fix a support $S$ of one sign. There are coefficients
+$\mu_S(\desc)\ge0$ on the descriptors of the classes active at the root,
+of total mass at most $U_*$, determined by $S$ and the schedule alone,
+with the following property. For every integer demand vector $a\in[1,R]^S$ and
+every completed trial whose labels are consistent with the hypothesis
+$(S,a)$, let $\nu^a$ be the measure that puts mass $\mu_S(\desc)$ on the
+true expert $(\desc,z^a(\desc))$ of Definition~\ref{ex:true}. Then the
+integral against $\nu^a$ of the logarithm of the root return of the trial
+is at least $c_*$ if the trial's output fails $(S,a)$, and at least
+$-a_*$ always, where $U_*$ and $c_*>a_*>0$ are the constants of
+Theorem~\ref{pr:schedule}. The bounds include the blocks, widenings and
+cutoffs inside the trial.
+\end{lemma}
+
+\begin{proof}
+Theorem~\ref{pr:schedule}(a), applied to the hypothesis $(S,a)$, gives
+a reference $\nu_{\rm root}$ on true experts with the two score bounds,
+provided every call has deficit at most $\upsilon_0$ on its nominal
+reference. This holds for our choices: the block length is taken as in
+Corollary~\ref{pr:trials} with $\upsilon_0/2$ in place of $\upsilon_0$,
+which bounds the deficit of the block discounts, and $\delta_{\rm ret}$ is
+so small that the omissions and widenings of Lemma~\ref{hs:retention}(a),(b)
+cost at most $\upsilon_0/2$ per call, by the remark after that lemma. What we must check is that the coefficients of
+$\nu_{\rm root}$ on descriptors are the same for all demand vectors
+$a$ with support $S$, so that only the true expert read at each
+descriptor depends on $a$.
+
+The reference of the root is the nominal reference of
+Lemma~\ref{pr:concat}, built upward from the last run. At a call it is
+determined by the proof state of the call, the incoming slot law, the
+threshold and the pivot data. It is the sum of the local term (at the root, and at the lower run
+entries whose references are transported, the local mass $M_0$ times the
+product law of the incoming slot law, with all marks zero for a signed
+row, weighted as in Definition~\ref{sg:reference}), the deep terms at every offset (row
+constants times product laws of the incoming law, with a factor for
+pivots born at later depths), and the transported reserves of the
+boundary frames (the constant $\theta$ times lower nominal references,
+multiplied by the factors of Lemma~\ref{pr:transport} and maximized over
+state sequences), all capped atomwise by the public caps of
+Lemma~\ref{pr:concat}(b). Each of these ingredients is a row constant,
+a boundary constant, a cap or a product law of the incoming slot law.
+The executed measures of the analysis do depend on the demands, through
+the order of the slots by surplus, the transferred ranks, the child
+states and the pivots. They enter only the induction inside a call,
+where they are dominated by the nominal components for every choice of
+the ranks, and the domination losses are charged to the floors and the
+deficit.
+
+At the root the proof state is zero, there is no threshold and no
+pivot, and the incoming slot law is the uniform law on $S$. So the
+nominal root reference, as a function of descriptors, is determined by
+$S$ and the schedule; this is the last sentence of the proof of
+Theorem~\ref{pr:schedule}(a). Define $\mu_S$ by these coefficients. The
+algorithm does not depend on $a$, and the analysis of a completed trial
+is made after the fact for whichever consistent hypothesis $(S,a)$ is
+given, so the two bounds hold with the same $\mu_S$ for every such $a$.
+A class active at the root but not retained there returns the factor
+one at the root (Lemma~\ref{hs:retention}), so it contributes zero, and
+its omission loss is part of the deficit. We finally set $\mu_S$ to zero on
+the descriptors of such classes. This changes neither bound, since their
+root log returns vanish, and $\mu_S$ is still determined by $S$ and the
+schedule, since retention depends only on public data.
+\end{proof}
+
+\begin{lemma}[Score of one stage]\label{ls:stage}
+Fix a stage $j$ with $n_j$ completed trials, a support $S$ and an integer demand
+vector $a\in[1,R]^S$ consistent with all labels of the completed trials
+of the stage, and let $f_j$ be the number of these trials that fail for
+$(S,a)$. For a descriptor $\desc$ in the support of $\mu_S$ let
+$W^{\rm in}_j(\desc)$ and $W^{\rm out}_j(\desc)$ be the weights of its
+true expert at the entry of the stage and after its last completed
+trial, including the closing discount. Then
+\[
+ \int\log\frac{W^{\rm out}_j}{W^{\rm in}_j}\,d\mu_S
+ \ge f_jc_*-(n_j-f_j)a_*-\delta_{\rm st}n_j
+ -O\bigl((1+\mathcal D)(1+n_j/L_{\rm b})\log\Gamma\bigr),
+\]
+where $\delta_{\rm st}=O(\delta_{\rm ret})$ can be made smaller than
+$(c_*-a_*)/4$, $\mathcal D$ is the depth of the
+recursion and $\Gamma$ the block mass bound.
+\end{lemma}
+
+\begin{proof}
+The weight after the stage is the initial weight times the trial
+returns, the widenings at the trial merges and the discounts of the
+trial groups. Lemma~\ref{ls:reference} bounds the integrated logarithm
+of each trial return. By Lemma~\ref{hs:retention}(b) the merges, which
+are confined to the stage, lower the integrated logarithm by at most
+$\delta_{\rm ret}n_j/(1+\mathcal D)$ per class. By
+Lemma~\ref{ex:restart}(b) each trial group costs at most
+$U_*\log\Gamma$ per class, and a class has at most
+$1+n_j/L_{\rm b}$ groups in the stage, including the group closed at
+the rejection. There are at most $1+\mathcal D$ classes. The
+consistency hypothesis is the one needed by Lemma~\ref{ls:reference}
+for every completed trial of the stage, and $\Gamma$ is polynomial
+because the static batch has polynomially many cuts (see below).
+\end{proof}
+
+\begin{lemma}[Carrying progress to the next stage]\label{ls:carry}
+Fix a support $S$. One can choose integer demands $a^{(j)}$, the floors
+of points of $\mathcal Q_j$, such that for every descriptor $\desc$ in
+the support of $\mu_S$, the true experts for $a^{(j)}$ and $a^{(j+1)}$
+satisfy
+\[
+ \log W^{\rm in}_{j+1}(\desc)\ge\log W^{\rm out}_j(\desc)-O(D_*).
+\]
+\end{lemma}
+
+\begin{proof}
+\emph{Anti-concentration.} Each axis of a descriptor in the support of
+$\mu_S$ carries, on its true expert, a value $p(a)$ with $p(a)=a_s$ or
+$p(a)=a_s-a_{s'}$ for slots $s,s'$ of $S$. Let $\Delta_p$ be the width
+of $p(\mathcal Q_j)$ and $h$ the affine dimension of $\mathcal Q_j$. If
+$\Delta_p>0$, the push-forward of the uniform measure on $\mathcal
+Q_j$ under $p$ has density at most $h/\Delta_p$: the section of
+largest area and the two extreme points of $p$ span two cones in
+$\mathcal Q_j$ with disjoint interiors whose volumes add to that area
+times $\Delta_p/h$. Let $M$ be the number of pairs $(p,u)$ with
+$\Delta_p>0$ and $u\in\mathcal Z\cup\mathcal K^{\rm ret}$ in the
+direction of $p$; it is polynomial. The set of points with
+$|p(x)-u|<\Delta_p/(4hM)$ for some pair has probability at most
+$1/2$. Take $a^{(j)}$ to be the floor of a point outside it. Then
+\begin{equation}\label{ls:avoid}
+ \Delta_p\le N^{O(1)}\bigl(1+|p(a^{(j)})-u|\bigr)
+\end{equation}
+for all these pairs. By Lemma~\ref{ls:polytope}, $a^{(j)}$ is
+consistent with the completed trials of stage $j$.
+
+\emph{Comparison.} Fix an axis and write $y=p(a^{(j)})$,
+$y'=p(a^{(j+1)})$. The cuts $\mathcal K^{\rm ret}$ alone partition
+$\Zr$ into gaps; let $g$ be the size of the gap containing $y$ and
+$s=\min\{g,r_{\mathcal Z}(y)\}$. Some $u\in\mathcal Z\cup\mathcal
+K^{\rm ret}$ has $1+|y-u|\le s$: a nearest centre, or the cut at the
+end of the gap. By Lemma~\ref{ls:map} and~\eqref{ls:avoid},
+\[
+ r_{\mathcal Z'}(y')\le1+|y'-\Psi_j(u)|\le2^{O(D_*)}(1+|y-u|+\Delta_p)
+ \le2^{O(D_*)}s,
+\]
+so $\pi_{\mathcal Z'}(y')\ge2^{-O(D_*)}/s$ by~\eqref{ls:prior-bounds},
+the polynomial factors being absorbed. On the other hand the gap
+contains $s$ consecutive integers including $y$ on which
+$r_{\mathcal Z}\le2r_{\mathcal Z}(y)$, so $\pi_{\mathcal Z}\ge\pi_{\mathcal
+Z}(y)/4$ there. Take the product $F$ of these sets over the axes of
+$\desc$, with sizes $s_l$. The return factor of the stage is constant on
+$F$, so the experts $(\desc,z)$ with $z\in F$ have total exit weight at
+least $W^{\rm out}_j(\desc)\prod_l(s_l/4)$, and this is at most the
+total weight of the class, which is polynomial. The new prior gives
+$W^{\rm in}_{j+1}(\desc)\ge\prod_l2^{-O(D_*)}/s_l$. Since a descriptor
+has a constant number of axes, the claim follows. The product $F$ may
+contain experts that are not true for any hypothesis; this is
+harmless, because the guesses are independent.
+\end{proof}
+
+\begin{theorem}[Signature search]\label{ls:signature}
+The search returns the signature of $\mathcal D_t$ for all sufficiently
+small $t>0$.
+\end{theorem}
+
+\begin{proof}
+Fix a coordinate and a nonnegative circuit support $S$ on its true side
+containing it, and let $J\le D_*$ be the number of stages, including
+those without completed trials, for which Lemma~\ref{ls:stage} holds with
+$n_j=f_j=0$. Choose $a^{(j)}$ by Lemma~\ref{ls:carry}. Every
+demand of $a^{(j)}$ is at least one. If the sign at the coordinate is
+plus, an answer whose coordinate is not positive fails for
+$(S,a^{(j)})$; if it is minus, an answer whose coordinate is positive
+fails, since the slot is negative. If the output sign were wrong, at
+least $(T+1)/2$ completed trials would fail, so $\sum_jf_j\ge T/2$.
+
+Integrate against $\mu_S$, which is the same in all stages by
+Lemma~\ref{ls:reference}. Lemma~\ref{ls:stage} and $\sum_jn_j=T$ give
+\[
+ \sum_j\int\log\frac{W^{\rm out}_j}{W^{\rm in}_j}\,d\mu_S
+ \ge T\Bigl(\frac{c_*-a_*}2-\delta_{\rm st}\Bigr)
+ -O\bigl((1+\mathcal D)(J+T/L_{\rm b})\log\Gamma\bigr).
+\]
+On the other hand, by Lemma~\ref{ls:carry} the left side is at most
+\[
+ \int\Bigl(\log W^{\rm out}_J-\log W^{\rm in}_1\Bigr)d\mu_S+O(JD_*)
+ =O\bigl(\log(2R)+\log(2N)+D_*^2\bigr),
+\]
+because exit weights are polynomial by Lemma~\ref{ex:restart}(d) and
+initial weights are at least $(2R\log_2(16R))^{-O(1)}$
+by~\eqref{ls:prior-bounds}, a descriptor having a bounded number of
+axes. Choose the constant $C_{\rm b}$ in the block length of
+Section~\ref{pr:root} so large that the constant in the term with
+$T/L_{\rm b}$ satisfies $O((1+\mathcal D)\log\Gamma)/L_{\rm b}\le
+(c_*-a_*)/8$; this is possible since $L_{\rm b}\ge C_{\rm b}(1+\mathcal D)\log\Gamma$
+by Corollary~\ref{pr:trials}. Choose
+$\delta_{\rm ret}$ so that $\delta_{\rm st}\le(c_*-a_*)/8$. The lower
+bound is then at least $T(c_*-a_*)/4-O((1+\mathcal D)J\log\Gamma)$,
+where $(1+\mathcal D)J\log\Gamma=\softO(N^2)$, while the upper bound is
+$\softO(N^4)$ because $\log R=20\mathfrak b$ and $D_*^2=\softO(N^4)$.
+For $C_T$ large the lower bound exceeds the upper bound, a
+contradiction. Every completed trial's labels are consistent with
+$(S,a^{(j)})$ by Lemma~\ref{ls:polytope}, as Lemmas~\ref{ls:reference}
+and~\ref{ls:stage} require.
+\end{proof}
+
+\subsection{The schedule and the proof of Theorem~\ref{thm:lp-main}}
+\label{ls:cost-sub}
+
+\paragraph{Runs.}
+The price recursion of a trial uses four runs, in this order from the
+root, joined by the frames of Section~\ref{pr:join}: the signed
+six-slot row $\Srow6$ of Lemma~\ref{sg:row-lp}, the ordered row
+$\Wrow6^{\rm ord}$ and the median rows $\Wrow5$ and $\Wrow4$ of
+Table~\ref{pr:table}. A run of branching $r$ and \emph{width} $w$ has
+depth equal to the least $k$ with $r^k\ge(4N)^w$. The widths, the rates
+$\varpi$ and the slopes $\hat\varpi$ are listed in
+Table~\ref{ls:runs}, together with the cumulative width $X$ (the sum of
+the widths of the run and of all runs above it) and a per-probe cost
+exponent $C$ justified below.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{lrrrrrr}
+\toprule
+run & $q$ & $r$ & width $w$ & $X$ & rate $\varpi$ & $C$\\
+\midrule
+$\Srow6$ & 6 & 155001 & 19.146 & 19.146 & .04407 & 10\\
+$\Wrow6^{\rm ord}$ & 6 & 10093 & 2.918 & 22.064 & .0411746 & 7.082\\
+$\Wrow5$ & 5 & 7227 & .577 & 22.641 & .036957 & 6.505\\
+$\Wrow4$ & 4 & 6519 & .504 & 23.145 & .029353 & 6.001\\
+\bottomrule
+\end{tabular}
+\caption{The linear-programming schedule. In every row $4+X+C=33.146$.
+The slopes are $\hat\varpi>.836$ for $\Srow6$ (Lemma~\ref{sg:row-lp}),
+$.8377$ for $\Wrow6^{\rm ord}$ and $.785$ for $\Wrow5$ and $\Wrow4$.}
+\label{ls:runs}
+\end{table}
+
+\begin{lemma}[Validity of the schedule]\label{ls:valid}
+The product of the per-level expansions over the ordinary levels of
+every root-to-leaf path exceeds $2N$, so Lemma~\ref{pr:leaf} and
+Theorem~\ref{pr:schedule} apply. The recursion has depth
+$\mathcal D=O(\log(N+2))$, and a trial makes $O(N^{X})$ probes in the
+run with cumulative width $X$.
+\end{lemma}
+
+\begin{proof}
+A run of depth $k$ expands by $A_*^k>r^{k\varpi}\ge(4N)^{w\varpi}$, by
+the rate condition of Definition~\ref{pr:row}. The products of
+Table~\ref{ls:runs} give $\sum w\varpi=1.0000298\ldots>1$, so the total
+expansion exceeds $4N$. The depth of a run is at most
+$1+w\log(4N)/\log r$. Since $r^{k}\le r(4N)^w$ and the frames multiply
+the number of calls below them by constants, the number of calls of a
+run, and of their probes, is $O(N^X)$ per trial.
+\end{proof}
+
+\paragraph{Mass caps and retention exponents.}
+For a class activated in a run of arity $q$, Lemma~\ref{pr:concat}(b)
+bounds its mass at a call $u$ above its activation by
+$C_0(1+\mathcal D)^{a_{\rm c}}(2N)^{q+1}\prod_e\rho_e\beta_e^{-v_e-1}$, where
+$C_0$ and $a_{\rm c}$ are the constants $C_0,a$ of that lemma. By the slope
+condition, an edge in a run of slope $\hat\varpi$ contributes at most
+$r^{-\hat\varpi}$ times a bounded state ratio, and the number $l_u$ of
+probes of the class below $u$ grows by the factor $r$ per edge. Put
+$h_0=.836$, the slope bound of $\Srow6$ (Lemma~\ref{sg:row-lp}), which is
+the least slope among the first two runs. The runs of slope below $h_0$ are $\Wrow5$ and $\Wrow4$,
+where the slope deficit is $.836-.785=.051$, and they span at most
+$N^{w}$ probes each, up to constants. Hence
+\[
+ U_u\le N^{\,q+1+e_q}\,l_u^{-h_0}\log^{c}(N+2),\qquad
+ e_6=0,\quad e_5=.051\cdot.577,\quad e_4=.051\cdot(.577+.504),
+\]
+for a constant $c$. Lemma~\ref{hs:live-bound} gives
+$V_0=\softO(N^4)$: the initial weights below satisfy
+$\log(1/w)=O(\log R)=\softO(N^4)$, and $T=\softO(N^4)$, so the term
+$T\log(N+2)$ is $\softO(N^4)$ as well. By
+Lemma~\ref{hs:retention}(d) with $a=q+1+e_q$, $b=4$ and $h=h_0$, every
+retained call with a scheduled widening has $l_uU_u=\softO(N^{\mu_q})$
+with
+\[
+ \mu_q:=\frac{q+5+e_q}{h_0}-4,\qquad \mu_6<9.158,\quad
+ \mu_5<7.997,\quad \mu_4<6.832 .
+\]
+The same proof shows that a class retained at the root has
+$l_{\rm root}\le\softO(N^{\mu_q+4})$ probes per trial. Since
+$\mu_q+4<13.16<19.146$, a class activated below the signed run is never
+retained at the root.
+
+\paragraph{Per-probe costs.}
+We use the following costs per probe, amortized, in charged
+operations; $\gamma=\xi_{\rm t}=.0004$ absorb logarithmic factors and
+the thinning of Theorem~\ref{hs:lp-cost}.
+\begin{itemize}
+\item A winner probe of arity $q$: pricing $\softO(N^{5+\max(1,q-4)})$
+by Lemma~\ref{pc:lp-winner}; posting $\softO(N^6)$ by
+Lemma~\ref{ex:posting}; the label query of its call $\softO(N^6)$ by
+Lemma~\ref{ls:labels} (a call makes $O(1)$ label queries and has $r$
+probes); and the history $\softO(N^{q+1}+N^6+N^{5/2}\sqrt{\mathcal
+M N^{\xi_{\rm t}}})$ with $\mathcal M=N^{\mu_q}$ by
+Theorem~\ref{hs:lp-cost}(a). The exponent is at most
+$\max\{6,q+1,5+\max(1,q-4),\frac52+\frac{\mu_q+\xi_{\rm t}}2\}+\gamma$,
+which is $7.0796$, $6.4991$ and $6.0004$ for $\Wrow6^{\rm ord}$,
+$\Wrow5$ and $\Wrow4$, below the values of $C$ in Table~\ref{ls:runs}.
+\item A signed probe: $\softO(N^{10})$ for pricing by
+Lemma~\ref{pc:lp-signed}, and $\softO(N^7+N^3\sqrt{N^{\mu_6}})=
+\softO(N^{7.579})$ for the history by Theorem~\ref{hs:lp-cost}(b).
+\end{itemize}
+In every row of Table~\ref{ls:runs}, $4+X+C=33.146$.
+
+\paragraph{Static batches, centres and maps.}
+Only classes activated in the signed run can be retained at the root,
+and only they carry centres. After the last widening of a stage, such
+a class has $\softO(N^{\mu_6})$ distinct cut values per direction, by
+Lemma~\ref{hs:retention}(c) and the bound on $l_uU_u$ at the root
+merges. Over at most $D_*=\softO(N^2)$ stages,
+$|\mathcal Z|\le2+\softO(N^{2+\mu_6})$ per direction, and the static
+batch has $\mathcal M_{\rm s}=O(|\mathcal Z|\log R)=\softO(N^{6+\mu_6})$
+cut positions per direction. By the last part of
+Theorem~\ref{hs:lp-cost}, building the static batches costs
+$\softO(N^6\mathcal M_{\rm s})$ per class and stage, in total
+$\softO(N^{2+6+6+\mu_6})=\softO(N^{23.16})$, and reading them costs
+$\softO(N^6+N^3\sqrt{\mathcal M_{\rm s}})=\softO(N^{10.58})$ per probe of
+a root-retained class. There are $\softO(N^{4+\mu_6+4})$ such probes over
+all trials, so the reads cost $\softO(N^{27.74})$. One evaluation of a
+map $\Psi_j$ makes nearest-plane roundings at $O(\log R)=\softO(D_*^2)$
+scales, each with $O(D_*)$ roundings of $O(\mathfrak b)$-bit quotients
+and $O(D_*^2)$ further operations, hence $\softO(D_*^5)$ operations. A
+change of stage evaluates it on $\softO(N^{2+\mu_6})$ points in each of
+$\softO(N^2)$ directions, so all maps cost
+$\softO(N^{2+2+2+\mu_6+10})=\softO(N^{25.16})$.
+
+\paragraph{Setup.}
+We count the work of a stage that does not depend on the queries,
+using two facts about the model. An integer floor of a rational of
+absolute value below $2^L$ costs $O(L)$ operations, by comparison with
+successive powers of two. The LLL algorithm on $r$ vectors in
+$\Z^m$, $r\le m$, with squared norms at most $B$ performs $O(r^2\log
+B)$ exchange steps~\cite[Proposition~1.26]{lll1982}; each step makes
+$O(rm)$ arithmetic operations, which also pay for one sequential pass
+over the basis and the Gram--Schmidt data, and $O(r)$ floors of
+$O(r\log B)$-bit quotients. So one reduction costs
+$O(r^3m\log B+r^4\log^2B)$. Write $D=D_*$ and recall
+$\mathfrak b=\softO(D^2)$; all lattices below have $r,m\le D+3$ and
+$\log B=\softO(D^2)$ after clearing denominators.
+\begin{itemize}
+\item Theorem~\ref{lp:anisotropic-theorem} for $(v_J,1)$: at most $D+1$
+rank drops, each with $O(D^2)$ scales of one reduction, and $O(D^3)$
+sign tests on proxies of $\softO(D^2)$ each: $\softO(D^{11})$.
+\item Tests of Lemma~\ref{ls:center}: $\softO(D^2)$ scales of one
+reduction, and $\softO(D^3)$ brackets: $\softO(D^{10})$.
+\item Central point: $m_{\rm ineq}=\softO(D^4)$ slacks, $O(\log\mathfrak b)$
+tests each, $O(D^2\mathfrak b)=\softO(D^4)$ ellipsoid iterations per
+test; an iteration evaluates the $m_{\rm ineq}$ inequalities with $D$
+coefficients each, $\softO(D^5)$ operations, and rounds $O(D^2)$ entries
+to $O(D^2\mathfrak b)$ bits, $\softO(D^6)$ operations: $\softO(D^{14})$.
+\item Decoder preparation (Lemma~\ref{ls:decoder}): $O(D^2)$ reductions,
+$O(D^4)$ sign tests, and visit tables with $O(D)$ inversions of order
+$D$ by characteristic polynomials and $O(D^2)$ floors of $O(D)$ bits
+per visit: $\softO(D^{10})$.
+\item Map preparation (Lemma~\ref{ls:map}): $\softO(D^2)$ scales of one
+reduction: $\softO(D^{10})$.
+\end{itemize}
+A stage therefore costs $\softO(D^{14})$, and the at most $D$ stages of
+one search cost $\softO(D^{15})=\softO(N^{30})$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:lp-main}]
+Run the algorithm of Section~\ref{ls:sig-sub}. It makes at most six
+signature searches, each in dimension $N\le6m+4$, padded to at least
+the constant $N_0$, and a constant number of exact solves in the
+original dimension. By Theorem~\ref{ls:signature} each search returns
+the signature of its lifted space for all sufficiently small $t>0$, and
+by Lemma~\ref{ls:skew} and the paragraph after it, a final solve on the
+support returns an exact nonnegative witness on the correct side. The
+three steps then return a Farkas certificate supported on at most
+$1+\rank A$ inequalities, a feasible point with an improving ray, or a
+strictly complementary optimal pair, as in Section~\ref{ls:sig-sub}.
+
+A search runs at most $T+D_*=\softO(N^4)$ trials, completed or
+interrupted. By Lemma~\ref{ls:valid} and the per-probe costs, the probes
+of the run with cumulative width $X$ and cost exponent $C$ cost
+$\softO(N^{4+X+C})=\softO(N^{33.146})$ over all trials, for each of the
+four runs. The label queries are included in the probe costs, and each
+interrupted trial costs at most a completed one, its last query
+included (Lemma~\ref{ls:labels}). Rollbacks restore stored states and
+cost at most the work that produced them. The remaining terms are the
+setup $\softO(N^{30})$, the maps $\softO(N^{25.16})$, the static batches
+$\softO(N^{23.16})$ and $\softO(N^{27.74})$, and the requests that
+learn new proxies, fewer than $D_*$ at $\softO(N^4)$ each. All are below
+$N^{33.146}$. The fixed logarithmic factors are absorbed by the margin
+to $33.15$, and $N=O(m+1)$, so the search costs $O((m+1)^{33.15})$.
+The constant number of basis constructions and final solves in the
+original dimension cost $O((m+n+2)^7)\subseteq O((m+n+2)^9)$ by
+Lemma~\ref{ls:original}.
+
+\emph{Heights.} Leading coefficients have polynomial height by
+Lemma~\ref{ls:leading}. Small proxies, encoded values and the vector
+$\phi$ have $\softO(N^4)$ bits, and large proxies are used only through
+powers with exponents bounded by a power of $T_{\rm cut}$, which is
+polynomial in the input length whenever a large proxy occurs. The
+calibrated matrices are dyadic with $O(\log N)$ fractional bits, and the
+label tests keep one polynomial denominator. Priors are rationals whose
+numerators and denominators have $O(\log R)$ bits, the map values lie
+in $\Zr$, and the histories have polynomial heights by
+Section~\ref{hs:lp}. The final solves are exact linear algebra on the
+input with polynomial heights (Lemma~\ref{ls:original}), in the unreduced integer-pair
+representation as well.
+\end{proof}
+
+\paragraph{Certificate.}
+The script \path{certificates/schedule/lp_exponent.py} recomputes, in
+exact rational arithmetic, the identity $4+X+C=33.146$ for every run of
+Table~\ref{ls:runs}, the sum $\sum w\varpi>1$, the retention exponents
+$\mu_q$, the lower bounds on $C$ from the per-probe costs above, the
+exclusion $\mu_q+4<19.146$, and the exponents of the setup, map and
+static terms. It runs with \texttt{python3 -I
+certificates/schedule/lp\_exponent.py} from the repository root.

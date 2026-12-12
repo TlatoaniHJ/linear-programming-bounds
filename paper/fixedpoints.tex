@@ -1,0 +1,622 @@
+\section{Fixed points of contractions in the maximum norm}
+\label{sec:fixedpoints}
+
+The price problem captures fixed-point computation.  Its advantage
+here is that it uses signs of movement at coordinates of greatest error;
+it does not repeatedly apply a map whose contraction gap may be
+exponentially small.  We first give the reduction with explicit precision.
+The preceding sections supply certified runs of eight types, the pricing
+of their markets, and the maintenance of their histories.  Here we choose
+how many levels of each type to execute.  This choice depends on the
+ratio of $\log L_d$ to $\log d$, and it balances the cost of branching
+against the cost of maintaining experts.
+
+Let $d$ be a positive integer, let $b,k$ be nonnegative integers, and let
+$C$ denote the cube $[-1,1]^d$.  An evaluation oracle for a self-map $f$
+of $C$ accepts a dyadic point of $C$ and an integer precision $s$ and
+returns a point of $C$ with $s$ fractional bits in every coordinate and
+maximum-norm error at most $2^{-s}$.  Dimensions and the precision
+parameters are given in unary, as in OpenAI's contraction theorem (Section~8)
+\cite{openai2026}.  Write $v$ for the unique fixed point when $f$ is a
+contraction, and recall the precision length
+\begin{equation}
+ L_d=2+b+k+\lceil\log_2(d+2)\rceil.
+ \label{eq:fp-length}
+\end{equation}
+This definition includes the requested accuracy, the logarithm of the
+inverse contraction gap, and the length of a coordinate index.
+Throughout this section we abbreviate $L=L_d$.
+
+Suppose $f$ has Lipschitz constant at most $1-2^{-b}$ in the maximum norm.
+Write $T_{\rm ext}$ for the work of our algorithm outside the oracle, $Q_f$
+for its number of evaluations, and $T_f(d,s)$ for a bound on the internal
+work of one evaluation at precision at most $s$. Every evaluation below
+uses precision $b+k+4$, so the total work, including evaluations, is at most
+\[
+ T_{\rm total}\le T_{\rm ext}+Q_f T_f(d,b+k+4).
+\]
+
+\subsection{A tie-sensitive reduction to signed prices}
+
+The following reduction is the one in OpenAI's Section~8, with its
+rounding margins retained explicitly.  Let $\Pi$ be coordinatewise
+clipping to $C$.  Set the contraction gap, target error, and price scale by
+\begin{equation}
+ \gamma=2^{-b},\qquad \varepsilon=2^{-k},\qquad
+ s=b+k+4,\qquad \Delta=2^{-s}=\gamma\varepsilon/16,
+ \qquad R=2/\Delta.
+ \label{eq:fp-scale}
+\end{equation}
+Here $R$ is the integer demand bound supplied to the price problem; note
+that $\log_2R=b+k+5=O(L)$.  At a queried price $p$, set $x$ to $\Delta p$, round $\Pi x$ to a nearest
+$\Delta$-grid point $z$ of $C$, and query $f$ at $z$ to precision $s$.
+If $w$ is the answer, label coordinate $i$ by the sign of $w_i-x_i$,
+with any fixed rule at zero.  The unrounded $x_i$ is used in this sign
+test.
+
+\begin{lemma}[Finite-precision price reduction]
+\label{lem:fp-label-reduction}
+The labels just defined admit one consistent integer-demand hypothesis
+supported on both signs of every coordinate.  If the price search returns
+a price with nonpositive surplus for this hypothesis, clipping and
+rounding its scaled price to the same grid gives a point within
+$\varepsilon$ of $v$.
+\end{lemma}
+\begin{proof}
+Input rounding and the oracle error give
+\[
+ \|w-f(\Pi x)\|_\infty
+       \le \Delta+(1-\gamma)\Delta/2\le 3\Delta/2.
+\]
+
+For each signed slot $(i,\sigma)$, define its hidden demand and surplus by
+\[
+ a_{i,\sigma}=\left\lfloor
+       \frac{\sigma v_i-\varepsilon/2}{\Delta}\right\rfloor,
+ \qquad
+ d_{i,\sigma}=a_{i,\sigma}-\sigma p_i.
+\]
+The demands are integers in
+the declared range $[-R,R]$, since both the fixed-point coordinates and
+the target error have absolute value at most one.  The elementary floor
+bounds imply
+\begin{equation}
+ \sigma(v_i-x_i)-\Delta
+       <\Delta d_{i,\sigma}+\varepsilon/2
+       \le\sigma(v_i-x_i).
+ \label{eq:fp-floor}
+\end{equation}
+
+Take any slot maximizing the surplus, with nonnegative maximum, and
+write $u$ for its signed error $\sigma(v_i-x_i)$.  The right inequality
+in the preceding display shows that $u$ is at least
+$\varepsilon/2$.  Applying both sides of that display to all other
+signed slots shows that the largest coordinate error is at most
+$u+\Delta$.  Clipping cannot increase distance to $v$.  By $f(v)=v$, contractivity and $\Delta=\gamma\varepsilon/16$,
+\[
+ \sigma\bigl(f_i(\Pi x)-x_i\bigr)
+   \ge u-(1-\gamma)(u+\Delta)
+   \ge \gamma\varepsilon/2-\Delta
+   =7\Delta.
+\]
+The evaluation error is less than this
+margin.  Thus every maximizing slot has its required positive label,
+including all maximizing ties.
+
+At successful prices, both signed surpluses at every coordinate are
+nonpositive.  The left inequality of \eqref{eq:fp-floor}, applied to both
+signs of each coordinate, gives
+\[
+ \|\Delta p-v\|_\infty\le\varepsilon/2+\Delta.
+\]
+Clipping is nonexpansive relative to $v$,
+and nearest-grid rounding adds at most half a grid step, so, since
+$\Delta\le\varepsilon/16$, the rounded point $\widehat x$ satisfies
+\[
+ \|\widehat x-v\|_\infty
+   \le\varepsilon/2+3\Delta/2
+   \le19\varepsilon/32<\varepsilon.
+\]
+\end{proof}
+
+The schedule below measures branching in powers of $d$, so it needs
+$d\ge2$.  A one-dimensional instance is first padded to dimension two:
+the padded map applies $f$ to the first coordinate and returns zero in
+the second.  Its Lipschitz constant is unchanged, its fixed point is
+$(v,0)$, and one padded evaluation costs one evaluation of $f$ and
+$O(s)$ additional bits.  Since $\lceil\log_23\rceil=\lceil\log_24\rceil$,
+the padding does not change $L$.
+
+\begin{algorithm}[t]
+\caption{Fixed-point approximation from signed prices}
+\label{alg:fp-reduction}
+\begin{enumerate}
+\item Form the public parameters in \eqref{eq:fp-length} and
+\eqref{eq:fp-scale}.  If $d=1$, pad the map to dimension two.  Compute
+the schedule of Definition~\ref{fx:schedule}, or the single-run schedule
+of Theorem~\ref{fx:evaluations} when few evaluations are preferred.
+\item Run the signed-price recursion of Algorithm~\ref{alg:price-recursion}
+with this schedule and demand bound $R$.  Answer each of its label queries
+by clipping, rounding, evaluating $f$, and taking the signs described
+above.
+\item Clip the returned scaled price to $C$, round it to the nearest
+$\Delta$-grid point, and return the resulting dyadic vector (its first
+coordinate after padding).
+\end{enumerate}
+\end{algorithm}
+
+\subsection{Run types and their costs}
+\label{fx:runs}
+
+The recursion executes runs of the eight types listed in
+Table~\ref{fx:types}, in the order of the table; types of zero width
+are omitted.  The signed types $\mathsf S_6,\mathsf S_5,\mathsf S_4$
+are the certified rows of Lemma~\ref{sg:rows-fp}; $\mathsf S_6$ and
+$\mathsf S_5$ return lists of oriented quantiles.  The winner type
+$\mathsf W_6^{\rm list}$ is the list row of Lemma~\ref{pr:list-row}.
+The median types $\mathsf W_5,\ldots,\mathsf W_2$ are the rows of
+Lemma~\ref{pr:median-rows}.  Each type $\mathsf T$ has an odd branching
+number $r_{\mathsf T}$, the number of probes made by each of its
+ordinary calls, and a per-level expansion $A_{\mathsf T}>1$
+(Definition~\ref{pr:row}).  Its \emph{rate} $\varpi_{\mathsf T}$ is the
+rational number in the table.  It is a strict lower bound for
+$\log A_{\mathsf T}/\log r_{\mathsf T}$, so that
+\begin{equation}
+ A_{\mathsf T}^h\ge r_{\mathsf T}^{\varpi_{\mathsf T}h}
+ \qquad(h\ge0).
+ \label{fx:rate}
+\end{equation}
+Thus a run whose product of branching numbers is $d^\omega$ multiplies
+the expansion by at least $d^{\varpi_{\mathsf T}\omega}$.  We call
+$\omega$ the \emph{width} of the run.  This normalization by powers of
+$d$ differs from the normalization by $(4N)^w$ in Section~\ref{pr:root};
+Lemma~\ref{fx:valid} verifies the expansion hypothesis of
+Lemma~\ref{pr:leaf} directly.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{llrlll}
+\toprule
+Type & Row & $r_{\mathsf T}$ & Rate $\varpi_{\mathsf T}$ & Cost exponent $C_{\mathsf T}$ & Width $\omega_{\mathsf T}$\\
+\midrule
+$\mathsf S_6$ & Lemma~\ref{sg:rows-fp} & 58619 & $.046915$ & $7+7t$ & $\omega_{\mathsf S_6}$\\
+$\mathsf W_6^{\rm list}$ & Lemma~\ref{pr:list-row} & 9943 & $.0412466$ & $7+2u$ & $\omega_{\mathsf W_6}$\\
+$\mathsf S_5$ & Lemma~\ref{sg:rows-fp} & 20355 & $.041910$ & $6+6t$ & $v_5$\\
+$\mathsf W_5$ & Lemma~\ref{pr:median-rows} & 7227 & $.036957$ & $6+2u$ & $1-v_5$\\
+$\mathsf S_4$ & Lemma~\ref{sg:rows-fp} & 16229 & $.032045$ & $5+5t$ & $v_4$\\
+$\mathsf W_4$ & Lemma~\ref{pr:median-rows} & 6519 & $.029353$ & $5+2u$ & $1-v_4$\\
+$\mathsf W_3$ & Lemma~\ref{pr:median-rows} & 6955 & $.019343$ & $4+2u$ & $1$\\
+$\mathsf W_2$ & Lemma~\ref{pr:median-rows} & 18023 & $.007887$ & $3+t+u$ & $v_2$\\
+\bottomrule
+\end{tabular}
+\caption{The run types of the fixed-point schedule in execution order.
+The rate is a certified lower bound for $\log A_{\mathsf T}/\log r_{\mathsf T}$.
+A probe of type $\mathsf T$ costs $\softO(d^{C_{\mathsf T}})$ bit work,
+excluding its child.  The widths are defined in Definition~\ref{fx:schedule},
+with $t=\log_dL$, $u=(t-1)_+$, $v_5=(1-6t)_+$, $v_4=(1-5t)_+$ and
+$v_2=(1-t)_+$.}
+\label{fx:types}
+\end{table}
+
+\paragraph{Per-probe costs.}
+For $d\ge2$ write $t=\log_dL$ and $u=(t-1)_+$, so that $L=d^t$.
+A probe posts a price, calls its child, reads the child's return,
+queries labels, forms feedback and updates its local class.  Excluding
+the work inside the child, its amortized bit work has four parts.
+Posting costs $\softO(d^3L)$ by Lemma~\ref{ex:posting}.  For a winner
+type $\mathsf W_q$ with $3\le q\le6$, including $\mathsf W_6^{\rm list}$,
+pricing and history maintenance cost $\softO(d^{q+1}+d^{q-1}L^2)$, and
+for $\mathsf W_2$ they cost $\softO(d^3L+d^2L^2)$
+(Lemma~\ref{pc:fp-winner} and Theorem~\ref{hs:fp-cost}).  For a signed
+type $\mathsf S_q$ they cost $\softO(d^{q+1}L^{q+1})$
+(Lemma~\ref{pc:fp-signed} and Theorem~\ref{hs:fp-cost}).  Finally,
+medians, quantile lists, label queries and the copying of prices cost
+$\softO(dL)$ per visit, since the list lengths and branching numbers
+are fixed constants.  Each visit makes at most a constant number of
+label queries, hence of evaluations, and the pricing algorithms make
+none.
+
+These bounds take the form $\softO(d^{C_{\mathsf T}})$ with the
+exponents of Table~\ref{fx:types}.  For signed types this is
+$(q+1)(1+t)$.  For winner types with $q\ge3$ we use
+$d^{q+1}+d^{q-1}L^2\le2d^{q+1+2u}$, which holds because $2t-2\le2u$.
+For $\mathsf W_2$ we use $d^3L+d^2L^2\le2d^{3+t+u}$, since
+$2+2t\le3+t+u$.  The posting term $d^{3+t}$ and the per-visit term
+$d^{1+t}$ are at most $d^{C_{\mathsf T}}$ in every row: for
+$\mathsf W_3$ this uses $3+t\le4+2u$, and the other rows are
+immediate.
+
+\subsection{The width schedule}
+
+The schedule assigns each type a width that is an explicit piecewise
+affine function of $t$.  Arities five, four and three each receive width
+one, and $\mathsf W_2$ receives width $1-t$ when $L<d$.  Within an
+arity the signed run is used only while its extra factor $L^{q+1}$ is
+cheap.
+The two arity-six runs then supply the remaining expansion.  The width
+of $\mathsf W_6^{\rm list}$ is chosen so that the probes of the
+expensive signed run $\mathsf S_6$ and those of $\mathsf W_6^{\rm list}$
+have the same total cost.
+
+\begin{definition}[Width schedule]
+\label{fx:schedule}
+Let $d\ge2$, and let $t,u,v_5,v_4,v_2$ be as in Table~\ref{fx:types}.
+The expansion exponent contributed by the last six types is
+\[
+ \Lambda(t)=\varpi_{\mathsf S_5}v_5+\varpi_{\mathsf W_5}(1-v_5)
+ +\varpi_{\mathsf S_4}v_4+\varpi_{\mathsf W_4}(1-v_4)
+ +\varpi_{\mathsf W_3}+\varpi_{\mathsf W_2}v_2 .
+\]
+Its part that does not depend on $t$ is
+$\Lambda_0=\varpi_{\mathsf W_5}+\varpi_{\mathsf W_4}+\varpi_{\mathsf W_3}$.
+The widths of the two arity-six runs and their sum are
+\[
+ \omega_{\mathsf W_6}=\min\Bigl\{7t-2u,\ \frac{1-\Lambda(t)}{\varpi_{\mathsf W_6^{\rm list}}}\Bigr\},
+ \qquad
+ \omega_{\mathsf S_6}=\frac{1-\Lambda(t)-\varpi_{\mathsf W_6^{\rm list}}\omega_{\mathsf W_6}}{\varpi_{\mathsf S_6}},
+ \qquad
+ \Omega(t)=\omega_{\mathsf S_6}+\omega_{\mathsf W_6}.
+\]
+The remaining widths are those in Table~\ref{fx:types}.  A type of
+positive width $\omega$ is executed as one run of $h$ ordinary levels,
+where $h$ is the least positive integer with
+$r_{\mathsf T}^h\ge d^{\omega}$; for $\mathsf W_3$ the right side is
+replaced by $2^{60}d$.  The factor $2^{60}$ only adds a constant number
+of levels, which make the total expansion exceed $2d$
+(Lemma~\ref{fx:valid}); any constant factor $c$ with
+$c^{\varpi_{\mathsf W_3}}>2$ would serve.  Consecutive runs are joined by the boundary
+pairs of Lemma~\ref{pr:concat}, and the leaves are those of
+Lemma~\ref{pr:leaf}.
+\end{definition}
+
+All widths are nonnegative.  For $\omega_{\mathsf W_6}$ this holds
+because $7t-2u$ equals $7t$ for $t\le1$ and $5t+2$ for $t\ge1$, with
+$t>0$, and the second argument of the minimum is positive because
+$\Lambda(t)<1$.  For $\omega_{\mathsf S_6}$ it follows from the
+minimum defining $\omega_{\mathsf W_6}$.  The definition of
+$\omega_{\mathsf S_6}$ is equivalent to
+\begin{equation}
+ \sum_{\mathsf T}\varpi_{\mathsf T}\omega_{\mathsf T}=1,
+ \label{fx:sum-one}
+\end{equation}
+where the sum is over all eight types.  When the minimum is attained
+by its second argument, $\mathsf S_6$ has width zero and the schedule
+starts with $\mathsf W_6^{\rm list}$; this happens only for
+$t>4$.  The run $\mathsf S_5$ is present only for $t<1/6$, the run
+$\mathsf S_4$ only for $t<1/5$, and the run $\mathsf W_2$ only for
+$t<1$.
+
+\begin{lemma}[Validity of the schedule]
+\label{fx:valid}
+For every $d\ge2$ and $L$, the schedule of Definition~\ref{fx:schedule}
+has $O(\log d)$ ordinary levels, its product of per-level expansions
+exceeds $2d$, and it can be computed with polylogarithmic bit work.
+\end{lemma}
+\begin{proof}
+Let $h_{\mathsf T}$ be the depth of the run of type $\mathsf T$.  By
+\eqref{fx:rate} and the choice of $h_{\mathsf T}$, this run contributes
+expansion at least $(d^{\omega_{\mathsf T}})^{\varpi_{\mathsf T}}$, and
+$\mathsf W_3$ contributes at least $(2^{60}d)^{\varpi_{\mathsf W_3}}$.
+Multiplying over the runs and using \eqref{fx:sum-one}, the total
+expansion is at least $2^{60\varpi_{\mathsf W_3}}d>2d$, because
+$60\varpi_{\mathsf W_3}=1.16058>1$.
+
+The widths are bounded uniformly in $t$.  Every width other than
+$\omega_{\mathsf S_6},\omega_{\mathsf W_6}$ is at most one.  Since
+$\varpi_{\mathsf S_6}>\varpi_{\mathsf W_6^{\rm list}}$ and the numerator
+defining $\omega_{\mathsf S_6}$ is nonnegative,
+\begin{equation}
+ \Omega(t)\le\omega_{\mathsf W_6}
+ +\frac{1-\Lambda(t)-\varpi_{\mathsf W_6^{\rm list}}\omega_{\mathsf W_6}}{\varpi_{\mathsf W_6^{\rm list}}}
+ =\frac{1-\Lambda(t)}{\varpi_{\mathsf W_6^{\rm list}}}
+ \le\frac{1-\Lambda_0}{\varpi_{\mathsf W_6^{\rm list}}}<22.168 ,
+ \label{fx:omega-bound}
+\end{equation}
+since $\Lambda(t)\ge\Lambda_0$ (the coefficients of $v_5,v_4,v_2$ in
+$\Lambda(t)-\Lambda_0$ are positive; see Section~\ref{fx:exponents}).  Since $h_{\mathsf T}$ exceeds
+$\omega_{\mathsf T}\log d/\log r_{\mathsf T}$ by less than one (plus
+$60\log2/\log r_{\mathsf W_3}$ for $\mathsf W_3$), there are $O(\log d)$
+ordinary levels.
+
+Each width is an affine function $\alpha+\beta t$ with fixed rational
+coefficients on each of finitely many intervals of $t$, whose endpoints
+are rational.  A comparison $\alpha+\beta t\le\alpha'+\beta' t$ is
+equivalent to $d^{\alpha}L^{\beta}\le d^{\alpha'}L^{\beta'}$.  After
+multiplying the exponents by a common denominator and moving negative
+powers to the other side, it becomes a comparison of integer powers of
+$d$ and $L$.  The test $r_{\mathsf T}^h\ge d^{\alpha}L^{\beta}$ that
+defines a depth is treated in the same way.  The denominators are fixed
+constants, so these integers have $O(\log(d+L))$ bits.  The depths are
+$O(\log d)$, and doubling followed by binary search finds each of them
+with polylogarithmic work.
+\end{proof}
+
+By Lemma~\ref{fx:valid}, the schedule satisfies the hypotheses of
+Theorem~\ref{pr:schedule} with $N=d$.  Pricing meets the market contract
+\eqref{ex:contract} for the winner types by Lemma~\ref{pc:fp-winner},
+and Definition~\ref{sg:signed-contract} for the signed types by
+Lemma~\ref{pc:fp-signed}.  Lemma~\ref{lem:fp-label-reduction}
+shows that the labels are consistent with one integer-demand hypothesis
+with demand bound $R$, and the logarithm of the number of experts is
+$B_0=O(L)$: there are $\softO(d^7)$ descriptors, each with
+$\binom{q+1}2\le21$ guess coordinates in $[-4R,4R]$, $\log R=O(L)$
+by~\eqref{eq:fp-scale}, and $\log d=O(L)$ because $L$ contains the
+term $\lceil\log_2(d+2)\rceil$.  Hence
+the coordinatewise median of $O(L)$ root trials has nonpositive surplus,
+and Lemma~\ref{lem:fp-label-reduction} turns it into a point within
+$2^{-k}$ of $v$.  It remains to count work and evaluations.
+
+\begin{theorem}[Cost of the width schedule]
+\label{fx:schedule-cost}
+Let $d\ge2$ and $t=\log_dL$.  Algorithm~\ref{alg:fp-reduction} with the
+schedule of Definition~\ref{fx:schedule} uses
+$\softO\bigl(d^{\mathcal E(t)}\bigr)$ external bit work and
+$O\bigl(L\,d^{\Omega(t)+3+v_2}\bigr)$ evaluations, where
+\begin{equation}
+ \mathcal E(t)=t+\Omega(t)+7+2u .
+ \label{fx:exponent}
+\end{equation}
+\end{theorem}
+\begin{proof}
+For a run of type $\mathsf T$, let $x_{\mathsf T}$ be its
+\emph{cumulative width}, the sum of the widths of all runs up to and
+including it.  We first show that one trial makes $O(d^{x_{\mathsf T}})$
+probes of type $\mathsf T$.  The calls at an ordinary level are counted
+by the product of the branching numbers of the levels above it, times
+the factors introduced by the boundary pairs.  Each boundary pair
+multiplies the number of calls below it by a constant depending only on
+the rows, and there are at most seven of them.  Summing the probes of
+one run over its levels is a geometric sum, dominated up to a factor
+$r_{\mathsf T}/(r_{\mathsf T}-1)\le2$ by the last level.  By the
+minimality of the depths, $r_{\mathsf T}^{h_{\mathsf T}}<r_{\mathsf
+T}d^{\omega_{\mathsf T}}$, and $r_{\mathsf W_3}^{h_{\mathsf
+W_3}}<2^{60}r_{\mathsf W_3}d$.  Multiplying these bounds through the
+run gives $O(d^{x_{\mathsf T}})$ probes, with a constant independent of
+$d$ and $L$.
+
+Next we show that every executed run satisfies
+\begin{equation}
+ x_{\mathsf T}+C_{\mathsf T}\le\Omega(t)+7+2u .
+ \label{fx:row-bound}
+\end{equation}
+If $\mathsf S_6$ is executed, its width is positive, so
+$\omega_{\mathsf W_6}=7t-2u$ and
+$x_{\mathsf S_6}+C_{\mathsf S_6}=\Omega(t)-\omega_{\mathsf W_6}+7+7t$
+equals the right side.  For $\mathsf W_6^{\rm list}$ the cumulative
+width is $\Omega(t)$ and equality holds.  Each of the arities five and
+four, and $\mathsf W_3$, adds one unit of cumulative width, counting
+the signed and the winner run of the same arity together.  Hence the
+winner runs $\mathsf W_5,\mathsf W_4,\mathsf W_3$ have
+$x_{\mathsf T}+C_{\mathsf T}=\Omega(t)+7+2u$.  When $\mathsf S_5$ is
+executed, $v_5=1-6t$ and
+$x_{\mathsf S_5}+C_{\mathsf S_5}=\Omega(t)+(1-6t)+6+6t=\Omega(t)+7$.
+In the same way $x_{\mathsf S_4}+C_{\mathsf S_4}=\Omega(t)+1+(1-5t)+5+5t
+=\Omega(t)+7$.  Finally $\mathsf W_2$ is executed only for $t<1$, where
+$u=0$ and $x_{\mathsf W_2}+C_{\mathsf W_2}=\Omega(t)+3+(1-t)+3+t
+=\Omega(t)+7$.
+
+There are $O(L)$ root trials.  By the per-probe costs of
+Section~\ref{fx:runs}, the first claim, and \eqref{fx:row-bound}, the
+probes of each run cost $\softO(L\,d^{\Omega(t)+7+2u})
+=\softO(d^{\mathcal E(t)})$ in total.  Every visit other than a root
+call is either the child call of a probe or one of the $m_0$ lower
+entries called by a repetition frame, which is itself the child call of
+a probe of a boundary market (Section~\ref{pr:join}).  With $m_0$ the
+largest of the constants of Lemma~\ref{pr:concat}, one trial therefore
+has at most $1+(m_0+1)P_{\rm tot}$ visits, where $P_{\rm tot}$ is its total number of
+probes, those of boundary markets included.  By the first claim and
+Lemma~\ref{pr:concat}(e), each run accounts for $O(d^{x_{\mathsf T}})$
+of them.  The cumulative widths increase along the schedule, so
+$P_{\rm tot}=O(d^{x})$ for the cumulative width $x=\Omega(t)+3+v_2$ of the last
+run.  Since $t+x+(1+t)\le\mathcal E(t)$, the per-visit costs
+$\softO(dL)$ over the $O(L)$ trials are covered by the same bound.  Computing the schedule is polylogarithmic by
+Lemma~\ref{fx:valid}, and decoding the output costs $\softO(dL)$.
+
+Each visit makes at most a constant number of evaluations
+(Lemma~\ref{pr:concat}(e) for the frames).  By the visit count above,
+one trial makes $O(d^{x})$ evaluations, and multiplying by the $O(L)$
+trials gives the evaluation bound.
+\end{proof}
+
+\subsection{The exponents}
+\label{fx:exponents}
+
+We now convert \eqref{fx:exponent} into explicit monomials.  Put
+$\varpi_{\rm s}=\varpi_{\mathsf S_6}$ and $\varpi_{\rm w}=\varpi_{\mathsf W_6^{\rm list}}$, and
+recall that $\Lambda_0=\varpi_{\mathsf W_5}+\varpi_{\mathsf W_4}+\varpi_{\mathsf
+W_3}=.085653$ is the part of $\Lambda$ that does not depend on $t$.
+Then
+\[
+ \Lambda(t)=\Lambda_0+(\varpi_{\mathsf S_5}-\varpi_{\mathsf W_5})v_5
+ +(\varpi_{\mathsf S_4}-\varpi_{\mathsf W_4})v_4+\varpi_{\mathsf W_2}v_2,
+\]
+and all three coefficients are positive.
+
+\paragraph{Precision length at most the dimension.}
+For $t\le1$ we have $u=0$, $v_2=1-t$, and $7t\le7<(1-\Lambda(t))/\varpi_{\rm w}$, so
+$\omega_{\mathsf W_6}=7t$ and
+\[
+ \mathcal E(t)=7+8t+\frac{1-\Lambda(t)-7\varpi_{\rm w}t}{\varpi_{\rm s}}.
+\]
+Since $\Lambda$ enters with a negative sign, replacing $v_5$ by $0$ or
+by $1-6t$, and $v_4$ by $0$ or by $1-5t$, can only increase this
+expression.  Each such replacement makes it affine in $t$.  At $t=0$ the
+runs $\mathsf S_5$, $\mathsf S_4$ and $\mathsf W_2$ have width one,
+$\mathsf W_5$ and $\mathsf W_4$ have width zero, and
+\[
+ \mathcal E(0)=7+\frac{1-\Lambda(0)}{\varpi_{\rm s}}
+ =7+\frac{1-.101185}{.046915}=26.158372\ldots .
+\]
+This is the dimension exponent: at polylogarithmic precision length
+the probes of $\mathsf S_6$ cost $\softO(d^7)$, and its width supplies
+all the expansion not provided by the lower runs.
+
+\paragraph{Precision length at least the dimension.}
+For $t\ge1$ we have $v_5=v_4=v_2=0$, hence $\Lambda(t)=\Lambda_0$, and
+$7t-2u=2+5t$.  The total width
+$\Omega(t)=(1-\Lambda_0)/\varpi_{\rm s}+\omega_{\mathsf W_6}(1-\varpi_{\rm w}/\varpi_{\rm s})$ increases with
+$\omega_{\mathsf W_6}$, because $\varpi_{\rm s}>\varpi_{\rm w}$.  Therefore each argument of the
+minimum defining $\omega_{\mathsf W_6}$ gives an upper bound on
+$\mathcal E(t)=3t+5+\Omega(t)$, namely
+\[
+ \mathcal E(t)\le7+\frac{1-\Lambda_0-2\varpi_{\rm w}}{\varpi_{\rm s}}+\Bigl(8-\frac{5\varpi_{\rm w}}{\varpi_{\rm s}}\Bigr)t
+ \qquad\text{and}\qquad
+ \mathcal E(t)\le5+\frac{1-\Lambda_0}{\varpi_{\rm w}}+3t .
+\]
+At $t=1$ the width of $\mathsf W_6^{\rm list}$ is seven.  This width
+pays for the factor $L^7$ in the cost of $\mathsf S_6$, and
+\[
+ \mathcal E(1)=15+\frac{1-\Lambda_0-7\varpi_{\rm w}}{\varpi_{\rm s}}=28.335198\ldots .
+\]
+
+Table~\ref{fx:lines} lists the resulting affine upper bounds with their
+exact coefficients and the rounded coefficients used in
+Theorem~\ref{thm:fp-main}.  The middle line for $t\le1$ improves the
+minimum of the other two by less than $0.008$ in the exponent, and we
+do not use it in the theorem.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lllll}
+\toprule
+Range & Choice & Exact line & Stated line & Slack\\
+\midrule
+$t\le1$ & $v_5=1-6t$, $v_4=1-5t$ & $26.158372+2.934217t$ & $26.159+2.935t$ & at $t=0,1$\\
+        & $v_5=0$, $v_4=1-5t$ & $26.263945+2.300774t$ & $26.264+2.301t$ & at $t=0,1$\\
+        & $v_5=v_4=0$ & $26.321326+2.013872t$ & $26.322+2.014t$ & at $t=0,1$\\
+$t\ge1$ & $\omega_{\mathsf W_6}=2+5t$ & $24.731084+3.604114t$ & $24.731+3.605t$ & at $t=1$, slope\\
+        & $\omega_{\mathsf W_6}=(1-\Lambda_0)/\varpi_{\rm w}$ & $27.167815+3t$ & $27.168+3.001t$ & at $t=1$, slope\\
+\bottomrule
+\end{tabular}
+\caption{Affine upper bounds for the bit-work exponent $\mathcal E(t)$.
+The exact lines are rational; their coefficients are shown to six
+decimals.  Each stated line exceeds the exact line strictly at the
+indicated points, or at $t=1$ and in the coefficient of $t$.}
+\label{fx:lines}
+\end{table}
+
+\paragraph{Certificate.}
+The script \path{certificates/schedule/fp_exponent.py} verifies these
+statements in exact rational arithmetic.  It first checks each rate in
+Table~\ref{fx:types}: from the boost and cutoff parameters of the row,
+copied from the data of the corresponding row certificate,
+it computes outward-rounded rational bounds on $\log A_{\mathsf T}$ and
+$\log r_{\mathsf T}$, and confirms that the rate is strictly below
+their quotient.  It then confirms $60\varpi_{\mathsf W_3}>1$ and
+$(1-\Lambda(t))/\varpi_{\rm w}>7$ for $t\le1$, computes the exact coefficients of
+the five lines, and checks that each stated line exceeds the exact one
+strictly at the endpoints listed in Table~\ref{fx:lines}.  As an
+independent check of the derivation, it evaluates the schedule at the
+rational points $t=j/100$, $0<j\le800$, and confirms \eqref{fx:sum-one},
+the bound \eqref{fx:row-bound} for every executed run with equality for
+the largest, the evaluation exponents, $\Omega(t)\le(1-\Lambda_0)/\varpi_{\rm w}$, and that
+$\mathcal E(t)$ lies below the exact lines.  Finally it confirms
+$\mathcal E(0)<26.159$, $\mathcal E(1)<28.336$, $(1-\Lambda_0)/\varpi_{\rm w}<22.168$,
+$1/\varpi_{\rm s}<21.316$, and $26.322+2.014=24.731+3.605=28.336$.  It runs in under
+a second.
+
+\begin{proof}[Proof of Theorem~\ref{thm:fp-main}]
+Pad the instance if $d=1$; this changes neither $L$ nor the bounds by
+more than a constant factor.  Correctness was shown before
+Theorem~\ref{fx:schedule-cost}, and every oracle request uses $s=b+k+4$
+fractional bits by construction.  Fix $d\ge2$ and $t=\log_dL$, and let
+$P+P't$ be one of the stated lines whose range contains $t$.  The exact
+line $p+p't$ lies below it, and the difference $(P-p)+(P'-p')t$ is affine
+and positive at both endpoints of its range, or positive at $t=1$ with
+positive slope.  In either case it is at least $m(1+t)$ for a fixed
+$m>0$ throughout the range.  The factors hidden by $\softO$ are powers
+of $\log(d+L+2)$, and $d+L+2\le2dL$; hence they are $O((dL)^m)
+=O(d^{m(1+t)})$.  Theorem~\ref{fx:schedule-cost} therefore bounds the
+bit work by $O(d^{P}L^{P'})$.  For $t\le1$ the first and third lines give
+the first term of the theorem, and for $t\ge1$ the two lines for that
+range give the second term.  The theorem's bound is the sum of the two
+terms, so it holds in both ranges.
+
+For the evaluations, $t\le1$ gives $L\,d^{\Omega(t)+3+v_2}=d^{\Omega(t)+4}
+=d^{\mathcal E(t)-3-t}$; dividing either stated line for that range by
+$d^3L$ gives the corresponding term of the first minimum in the
+evaluation bound of the theorem.  For $t\ge1$ we have
+$L\,d^{\Omega(t)+3}=d^{\mathcal E(t)-2-2t}$, and dividing either stated
+line for that range by $d^2L^2$ gives the second minimum.
+
+When $L$ is polylogarithmic in $d$, the bound is
+$d^{26.159}\,(\log d)^{O(1)}=d^{26.159+o(1)}$.  When $L\le c\,d$ for a
+constant $c$, the third line of the first term and the first line of
+the second term are at most $c^{2.014}d^{28.336}$ and
+$c^{3.605}d^{28.336}$.  The separate evaluation bound is
+Theorem~\ref{fx:evaluations} below.
+\end{proof}
+
+The bound of Theorem~\ref{fx:schedule-cost} is slightly sharper than
+its rounded form: the bit work is $d^{\mathcal E(\log_dL)+o(1)}$ for
+the explicit piecewise affine function $\mathcal E$, with
+$\mathcal E(0)=26.158372\ldots$ and $\mathcal E(1)=28.335198\ldots$.  Also,
+the number of evaluations is always $O(d^{25.168}L)$, that is, the
+evaluation exponent $\Omega(t)+3+v_2$ of Theorem~\ref{fx:schedule-cost}
+is below $25.168$.  For $t\ge1$ we have $v_2=0$ and $\Omega(t)<22.168$
+by \eqref{fx:omega-bound}.  For $t<1$ we have $\omega_{\mathsf W_6}=7t$
+and $\Lambda(t)\ge\Lambda_0+\varpi_{\mathsf W_2}(1-t)$, so
+\[
+ \Omega(t)+v_2\le 1+6t+\frac{1-\Lambda_0-\varpi_{\mathsf W_2}(1-t)-7\varpi_{\rm w}t}{\varpi_{\rm s}} .
+\]
+The right side is affine in $t$, and it equals $20.3214\ldots$ at $t=0$
+and $20.3352\ldots$ at $t=1$; hence $\Omega(t)+3+v_2<23.34$.
+
+\subsection{A schedule with fewer evaluations}
+
+The evaluation count of Theorem~\ref{fx:schedule-cost} grows with the
+width of the cheaper runs.  If evaluations are expensive, a single run
+of the type with the largest rate uses fewer of them.
+
+\begin{theorem}[Evaluation-count schedule]
+\label{fx:evaluations}
+Let $d\ge2$.  Run Algorithm~\ref{alg:fp-reduction} with a single run of
+$\mathsf S_6$ whose depth $h$ is the least integer with
+$r_{\mathsf S_6}^h\ge(4d)^{1/\varpi_{\mathsf S_6}}$, followed by the
+leaves of Lemma~\ref{pr:leaf}.  It locates the fixed point to accuracy
+$2^{-k}$ with $O(d^{21.316}L)$ evaluations and $O(d^{28.316}L^{8.001})$
+external bit work.
+\end{theorem}
+\begin{proof}
+By \eqref{fx:rate} the expansion of the run is at least $4d>2d$, so
+Theorem~\ref{pr:schedule} applies as before; there are no boundary
+pairs.  One trial makes
+$O(r_{\mathsf S_6}^h)=O(d^{1/\varpi_{\mathsf S_6}})$ probes, and there are
+$O(L)$ trials.  The certificate confirms
+$1/\varpi_{\mathsf S_6}=21.315144\ldots<21.316$, which gives the
+evaluation count.  Each probe costs $\softO(d^7L^7)$, so the bit work is
+$\softO(d^{7+1/\varpi_{\mathsf S_6}}L^8)$.  Since
+$7+1/\varpi_{\mathsf S_6}<28.316$, the factors hidden by $\softO$ are
+absorbed by the slack $d^{0.0008}L^{0.001}$.
+\end{proof}
+
+\subsection{Nonexpansive maps}
+\label{fx:nonexpansive}
+
+For completeness, a general nonexpansive map has the corresponding
+residual guarantee.  Write $\varepsilon=2^{-k}$ for the requested
+residual and define the perturbed map by
+\[
+ g=(1-\varepsilon/2)f.
+\]
+This definition makes $g$ a contraction of the cube with gap
+$\varepsilon/2$.  Apply Theorem~\ref{thm:fp-main} with target
+location error $\varepsilon/4$.  At its fixed point $v_g$,
+the difference between $v_g$ and $f(v_g)$ has norm at most
+$\varepsilon/2$, since the range lies in the unit cube.  The residual
+of a nonexpansive map changes by at most twice the distance between
+inputs.  Consequently the returned point satisfies
+\[
+ \|\widehat x-f(\widehat x)\|_\infty
+       \le\varepsilon/2+2(\varepsilon/4)=\varepsilon.
+\]
+One evaluation of $g$ to precision $s$ is simulated by an evaluation of
+$f$ to precision $s+1$, followed by exact scaling and nearest-dyadic
+rounding.  The two error contributions are at most half the permitted
+error each.  Thus the bounds of Theorem~\ref{thm:fp-main} hold with
+precision length $2k+5+\lceil\log_2(d+2)\rceil$ in place of $L_d$, and
+with at most $2k+8$ fractional bits in each original-oracle request.
+In particular the residual problem takes $d^{26.159+o(1)}$ bit work when
+$k$ is polylogarithmic in $d$, and $O(d^{28.336})$ when $k=O(d)$.  This
+is a residual statement; it does not locate a specified fixed point of
+a nonexpansive map.

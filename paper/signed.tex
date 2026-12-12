@@ -1,0 +1,1179 @@
+% Signed rank weights. Label prefix sg:. Appendix in app_signed.tex (prefix as:).
+\providecommand{\Bin}{\operatorname{Bin}}
+
+\section{Signed rank weights}\label{sg:section}
+
+In a winner market a true expert is paid through the leading option of its
+tuple. Suppose the slots with positive feedback form an initial segment of
+slot mass $z$ in the expert's order. For a tuple of $q$ independent draws the
+expected payment is then governed by the hit probability $1-(1-z)^q$, whose
+slope at zero is $q$. This slope controls the log wealth earned by a failed
+probe when $z$ is small, and hence the expansion rate of a run. In this
+section every option that beats the outside option is paid, with a weight
+that depends on its rank among the inside options. The first weight exceeds
+one and some later weights are negative. The expected weight of an initial
+segment of mass $z$ is a polynomial $H_w(z)$ with $H_w'(0)=qw_1$. For the
+six-slot rows below, $qw_1$ is about $8.80$ in the fixed-point schedule and
+$9.29$ in the linear-programming schedule, against $6$ for the winner rule.
+
+Signed weights cause two difficulties. The gain of an individual expert is no
+longer the least feedback among its maximizing options, so a market of such
+experts cannot be priced like a winner market. Lemmas~\ref{pc:fp-signed} and~\ref{pc:lp-signed} price it using properties of the \emph{mean} bid of
+true experts that we prove here. For concave coverage the mean bid is a
+monotone field, even in a quantitative sense on each true reference
+(Lemma~\ref{sg:monotone}). In the linear-programming row the mean gain is
+bounded by a constant times the payoff of a winner game on nine draws
+(Lemma~\ref{sg:active-prefix}). The second difficulty is that the larger first
+weight increases the second moment of the gain, which enters the local log
+numerator with a negative sign. We control this term by an exact identity for
+weighted order statistics (Lemma~\ref{sg:moment}) and by rates. An expert whose
+tuple consists of boosted draws of the preceding transfer uses a larger
+learning rate. The local reference divides by the rate. Consequently the rate
+cancels in the mean bid, while the density transferred to ancestors on the
+boosted event is divided by the rate.
+
+We first define the rule and its local references and derive the coverage,
+monotonicity and second-moment properties. We then bound the local log
+numerator, state what pricing must provide, and verify the certified rows used
+by the two schedules. The rows of the fixed-point schedule are
+Lemma~\ref{sg:rows-fp}, the row of the linear-programming schedule is
+Lemma~\ref{sg:row-lp}, and Lemma~\ref{sg:active-prefix} gives the comparison
+with nine draws. Envelope calculations and the exact certificates are in
+Appendix~\ref{as:section}.
+
+\subsection{The rule and its local references}\label{sg:sec-rule}
+
+An expert of arity $q$ is as in Definition~\ref{ex:descriptor}. It has slots
+$s_1,\ldots,s_q$ in its positions, a threshold description, integer guesses,
+and the comparison matrix $A_{ij}(y)$, $0\le i,j\le q$, with $A_{ji}=-A_{ij}$.
+Option $0$ is the outside option, which we call ground. For a slot $s=(i,\sigma)$
+put $\mathbf e_s=\sigma\mathbf e_i\in\R^N$, so that $\mathbf e_s^\top y=y_s$ and
+$\mathbf e_s^\top f=f_s$ in the signed-coordinate convention of
+Section~\ref{sec:common}. For a weight vector $w\in\R^q$ write
+\[
+ W_j=\sum_{\ell\le j}w_\ell\quad(W_0=0),\qquad
+ S_w=\sum_{\ell=1}^q|w_\ell|,\qquad
+ S_w^+=\max_{\ell}|w_\ell|+(q-1)\max_{\ell\ge2}|w_\ell| .
+\]
+
+\begin{definition}[Signed rank rule]\label{sg:rule}
+A signed rank rule of arity $q$ consists of rank weights $w\in\Q^q$ with
+$W_q=1$, an activation fee $\varphi\in\Q$, $\varphi\ge0$, and one of the
+following two rate rules.
+\begin{enumerate}[label=(\Alph*),leftmargin=*]
+\item[(L)] \emph{Labelled copies.} A rational $\chi>1$ is given. Every expert
+of the class is present in two copies, with rates $\theta_e=1$ and
+$\theta_e=\chi$ and otherwise identical data. Both copies start with the same
+initial weight (unit weight, or the stage prior of Section~\ref{ls:trials-sub}).
+\item[(B)] \emph{Boosted-count rates.} Rationals
+$1=\theta_0\le\theta_1\le\cdots\le\theta_q=:\chi$ are given. Let
+$Y^{\rm prev}$ be the price posted by the parent probe when the parent level
+belongs to the same run. Expert $e$ has rate $\theta_e=\theta_{k_e}$, where
+\[
+ k_e=\#\{1\le l\le q:\ A_{l0}(Y^{\rm prev})>0\},
+\]
+and $k_e=0$ at the first level of a run.
+\end{enumerate}
+At a test price $y\in\Q^N$ option $i$ \emph{beats} option $j\neq i$ if
+$A_{ij}(y)>0$, or if $A_{ij}(y)=0$ and $i$ comes first in the priority order:
+ground first, then slots in a fixed order of $\Slots$, then positions. Let
+$k_i(y)$ be one plus the number of inside options beating $i$, and call
+$i\ge1$ \emph{active} if it beats ground. The bid vector and the gain at
+feedback $f\in[-1,1]^N$ are
+\begin{equation}\label{sg:bid}
+ b_e(y)=\theta_e\sum_{i\ \mathrm{active}}w_{k_i(y)}\mathbf e_{s_i},\qquad
+ g_e(y;f)=f^\top b_e(y)-\theta_e\varphi\,
+           \mathbf 1\{\text{some option is active}\}.
+\end{equation}
+\end{definition}
+
+The test price is the price at which comparisons are evaluated. It need not
+be the posted price, and pricing may select it after the feedback is known
+(Definition~\ref{sg:signed-contract}). The relation ``beats'' is complete and
+antisymmetric but need not be transitive on an arbitrary expert; $k_i$ is
+defined in any case. Two inside options cannot both have $k_i=1$, since one
+beats the other. Hence
+\begin{equation}\label{sg:norm}
+ \|b_e(y)\|_1\le\theta_eS_w^+,\qquad |g_e(y;f)|\le\theta_e(S_w^++\varphi)
+\end{equation}
+for every expert. In rule (B) the rate is a function of the guesses and of
+one recorded price. It is fixed during the single call in which the class is
+active. The choice of a copy in rule (L), and the marks below, occur only in
+the analysis. The winner-type special case $w=(1,0,\ldots,0)$, $\varphi=0$ pays
+the option that no inside option beats, when it beats ground.
+
+\paragraph{True experts.}
+Fix a consistent hypothesis with demands $a_s$ and surpluses
+$d_s(y)=a_s-y_s$. By Definition~\ref{ex:true}, a true expert with threshold
+$t\ge0$ (the pivot's surplus at its birth, or zero) has
+\begin{equation}\label{sg:true-comparisons}
+ A_{ij}(y)=d_{s_i}(y)-d_{s_j}(y)\quad(i,j\ge1),\qquad A_{i0}(y)=d_{s_i}(y)-t ,
+\end{equation}
+which is \eqref{ex:true-utilities} with the utilities $u_0=0$ and $u_i=d_{s_i}(y)-t$.
+Thus on a true expert ``beats'' is the order by the utilities $u_0=0$,
+$u_i=d_{s_i}(y)-t$, with ties resolved by the priority order. We call it the
+\emph{true order} at $y$. The active options are those with $d_{s_i}(y)>t$.
+They form an initial segment, and $k_i(y)$ is the rank of $i$. If
+$s_{(1)},\ldots,s_{(m)}$ are the active slots in true order, then
+\begin{equation}\label{sg:true-bid}
+ b_e(y)=\theta_e\sum_{\ell=1}^m w_\ell\mathbf e_{s_{(\ell)}},\qquad
+ g_e(y;f)=\theta_e\Big(\sum_{\ell=1}^m w_\ell f_{s_{(\ell)}}
+                          -\varphi\mathbf 1\{m>0\}\Big).
+\end{equation}
+Under rule (B), \eqref{sg:true-comparisons} at $Y^{\rm prev}$ gives
+\begin{equation}\label{sg:true-count}
+ k_e=\#\{l:\ d_{s_l}(Y^{\rm prev})>t\}.
+\end{equation}
+
+\paragraph{Layouts.}
+The analysis uses a probability measure $\mu$ on $\Slots$, the slot law.
+Given $\mu$, a test price $y$, a threshold $t$ and a feedback $f$, order the
+slots by decreasing $d_s(y)$, breaking ties by the fixed slot order, and give
+slot $s$ the interval $I_s=(m_s,m_s+\mu_s]$ of $(0,1]$, where $m_s$ is the mass
+of the slots before $s$. The slots with $d_s(y)>t$ fill the interval $(0,a]$,
+$a=\mu\{s:d_s(y)>t\}$. Define the payoff profile $\hat f:(0,1]\to[-1,1]$ by
+$\hat f(u)=f_s$ for $u\in I_s$ with $s$ active and $\hat f(u)=0$ for $u>a$. We call
+$(I_s)$, $a$ and $\hat f$ the layout at $(y,t,f)$.
+
+\begin{definition}[True local references]\label{sg:reference}
+Fix a consistent hypothesis, a threshold description with threshold $t\ge0$,
+a slot law $\mu$ and a mass parameter $M>0$. A \emph{marked tuple law} is the
+law of $q$ independent identically distributed pairs $(s_l,\varkappa_l)$ with
+$s_l\sim\mu$ and marks $\varkappa_l\in\{0,1\}$. Under rule (B) the marks must
+be $\varkappa_l=\mathbf 1\{d_{s_l}(Y^{\rm prev})>t\}$, and all marks are zero
+at the first level of a run. Each outcome determines a true expert $e$ with
+tuple $(s_1,\ldots,s_q)$ and the given threshold description. Under rule (L)
+it is the copy with $\theta_e=\chi$ if all marks are one and the copy with
+$\theta_e=1$ otherwise. Under rule (B), \eqref{sg:true-count} shows that
+$\theta_e=\theta_k$ with $k=\sum_l\varkappa_l$. The \emph{true local
+reference} $\sigma$ is $M$ times the image of the marked tuple law on experts,
+with density $1/\theta_e$. Its mass lies in $[M/\chi,M]$. The
+\emph{normalized} reference is $\sigma$ divided by its mass, and the
+\emph{mark probability} is $\pi=\Pr(\varkappa_l=1)$.
+\end{definition}
+
+\subsection{Coverage}\label{sg:sec-coverage}
+
+The coverage polynomial of $w$ and its derivative are
+\[
+ H_w(z)=\EE\,W_{\Bin(q,z)}=\sum_{j=0}^q W_j\binom qj z^j(1-z)^{q-j},
+ \qquad P_w=H_w' .
+\]
+For $w=(1,0,\ldots,0)$ it is the hit probability $1-(1-z)^q$ of the winner
+rule.
+
+\begin{lemma}[Coverage]\label{sg:coverage}
+Let $w\in\R^q$ with $W_q=1$.
+\begin{enumerate}[label=(\alph*)]
+\item $H_w(0)=0$, $H_w(1)=1$ and
+\begin{gather*}
+ P_w(z)=q\sum_{k=0}^{q-1}w_{k+1}\binom{q-1}k z^k(1-z)^{q-1-k},\\
+ H_w''(z)=q(q-1)\sum_{k=0}^{q-2}(w_{k+2}-w_{k+1})\binom{q-2}k z^k(1-z)^{q-2-k}.
+\end{gather*}
+In particular $P_w(0)=qw_1$. If $U_{(1)}<\cdots<U_{(q)}$ are the order
+statistics of $q$ independent uniform points of $(0,1]$, then $P_w$ is the
+weighted sum $\sum_\ell w_\ell\rho_\ell$ of their densities $\rho_\ell$.
+\item For every measurable $\hat f:(0,1]\to[-1,1]$ and $0\le a\le1$,
+\[
+ \EE\sum_{\ell:\,U_{(\ell)}\le a}w_\ell\,\hat f(U_{(\ell)})
+       =\int_0^aP_w(u)\hat f(u)\,du .
+\]
+\item Fix a rule with weights $w$ and fee $\varphi$, a true local reference
+$\sigma$ of mass parameter $M$, a test price $y$ and a feedback $f$, and let
+$a,\hat f$ be the layout at $(y,t,f)$. Then
+\begin{equation}\label{sg:mean-gain}
+ \frac1M\int g_e(y;f)\,d\sigma(e)=\int_0^aP_w(u)\hat f(u)\,du-\varphi\big(1-(1-a)^q\big),
+\end{equation}
+and the rate cancels in the mean bid:
+\begin{equation}\label{sg:rate-cancels}
+ \frac1M\int b_e(y)\,d\sigma(e)
+ =\EE\sum_{\ell\le m}w_\ell\,\mathbf e_{s_{(\ell)}}
+ =\sum_{s:\,d_s(y)>t}\big(H_w(m_s+\mu_s)-H_w(m_s)\big)\mathbf e_s .
+\end{equation}
+Here the expectation is over $q$ independent draws from $\mu$, and the right
+sides do not depend on the rates or on the marks.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) The values at $0$ and $1$ are $W_0=0$ and $W_q=1$. Differentiating a
+polynomial $\sum_jc_j\binom nj z^j(1-z)^{n-j}$ gives
+$n\sum_{k<n}(c_{k+1}-c_k)\binom{n-1}k z^k(1-z)^{n-1-k}$. Applying this to the
+coefficients $W_j$ and then to $w_{k+1}=W_{k+1}-W_k$ gives both formulas. For
+the last claim note that $H_w(z)=\sum_\ell w_\ell\Pr(\Bin(q,z)\ge\ell)
+=\sum_\ell w_\ell\Pr(U_{(\ell)}\le z)$.
+
+(b) By (a) the left side is $\sum_\ell w_\ell\int_0^a\rho_\ell\hat f
+=\int_0^aP_w\hat f$.
+
+(c) Represent the $l$th draw by a uniform point $U_l$ of $(0,1]$ and let $s_l$
+be the slot whose interval contains $U_l$. The slots are independent with law
+$\mu$, and the marks may be generated jointly with them. The true order sorts
+the inside options by decreasing surplus, with ties by slot order and then by
+position. It agrees with the order of the points except among draws of a
+common slot. Such draws carry the same vector $\mathbf e_s$ and occupy
+consecutive ranks, so by \eqref{sg:true-bid}
+\[
+ \frac{b_e(y)}{\theta_e}=\sum_{\ell:\,U_{(\ell)}\le a}w_\ell\,
+ \mathbf e_{s(U_{(\ell)})},
+\]
+where $s(u)$ is the slot of the interval containing $u$. Some option is active
+if and only if the least point lies in $(0,a]$, which has probability
+$1-(1-a)^q$. Integrating against $\sigma$ multiplies by $M/\theta_e$ and
+integrates over the marked tuple law. The factor $\theta_e$ cancels, and the
+remaining integrand depends only on the slots. Now (b) with $\hat f$ gives
+\eqref{sg:mean-gain}, and (b) with the indicator of $I_s$ gives
+\eqref{sg:rate-cancels}.
+\end{proof}
+
+The rows of the fixed-point schedule use weights with concave coverage,
+constructed from prescribed double roots of $-H_w''$.
+
+\begin{lemma}[Shape of the coverage]\label{sg:shape}
+\begin{enumerate}[label=(\alph*)]
+\item Suppose $w_q\ge0$ and $H_w''\le0$ on $[0,1]$. Then $H_w$ is nondecreasing
+and concave, $\int_0^1|P_w|=1$, and for $0\le p\le1$
+\[
+ \EE\,w_{1+\Bin(q-1,p)}=P_w(p)/q\ge0,\qquad
+ \EE\big(w_{1+\Bin(q-2,p)}-w_{2+\Bin(q-2,p)}\big)=-H_w''(p)/(q(q-1))\ge0 .
+\]
+\item Let $\alpha_1,\ldots,\alpha_h\in(0,1)$ with $2h\le q-2$, and expand
+\[
+ (1-z)^{q-2-2h}\prod_{\nu=1}^h(\alpha_\nu-z)^2=\sum_{k=0}^{q-2}p_kz^k(1-z)^{q-2-k}.
+\]
+Suppose that the vector $w^\circ$ with $w^\circ_q=0$ and
+$w^\circ_{k+1}-w^\circ_{k+2}=p_k/\binom{q-2}k$ for $0\le k\le q-2$ has positive
+sum, and rescale it to sum one. Then $w^\circ$ satisfies the hypotheses of (a).
+\item Let $w^\circ$ satisfy (a), $0<\zeta\le1$ and
+$u_j=2(q+1-j)/(q(q+1))$. Then $w=(1-\zeta)w^\circ+\zeta u$ satisfies (a) and,
+with $\delta_q=2\zeta/(q(q+1))$,
+\begin{equation}\label{sg:strict}
+ \EE\,w_{1+\Bin(q-1,p)}\ge\delta_q,\qquad
+ \EE\big(w_{1+\Bin(q-2,p)}-w_{2+\Bin(q-2,p)}\big)\ge\delta_q\qquad(0\le p\le1).
+\end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) By Lemma~\ref{sg:coverage}(a), $P_w(1)=qw_q\ge0$. Since $P_w$ is
+nonincreasing it is nonnegative, so $\int|P_w|=H_w(1)-H_w(0)=1$. The two
+identities are the formulas of Lemma~\ref{sg:coverage}(a) written as
+binomial expectations.
+(b) By Lemma~\ref{sg:coverage}(a), $-H_{w^\circ}''$ equals $q(q-1)$ times the
+displayed nonnegative polynomial, up to the positive normalization, and
+$w^\circ_q=0$.
+(c) The vector $u$ sums to one, so $W_q=1$. It satisfies $u_q>0$ and has
+constant differences $u_j-u_{j+1}=2/(q(q+1))$, so $H_u''\le0$, and both
+expectations in \eqref{sg:strict} are at least $2/(q(q+1))$ for $u$. The
+corresponding expectations for $w^\circ$ are nonnegative by (a). Both sides are
+linear in the weights.
+\end{proof}
+
+\begin{lemma}[Monotone mean bids]\label{sg:monotone}
+Fix a rule with $\varphi=0$, a consistent hypothesis, a threshold $t\ge0$ and
+a slot law $\mu$. Let $A_0\ge0$ satisfy $A_0\ge a_s-t$ for every slot.
+\begin{enumerate}[label=(\alph*)]
+\item Suppose $H_w$ is nondecreasing and concave on $[0,1]$, and let
+$D_\mu(y)$ denote the common value \eqref{sg:rate-cancels} of the normalized
+mean bid. Then for all test prices $y,y'$
+\[
+ (y-y')^\top\big(D_\mu(y)-D_\mu(y')\big)\le0,\qquad y^\top D_\mu(y)\le A_0 .
+\]
+\item Suppose $w$ satisfies \eqref{sg:strict} with some $\delta_q>0$, and let
+$D\ge\max(1,\chi S_w^+)$. Let $\EE_\sigma$ be expectation under a normalized
+true local reference (either rate rule). Then
+\[
+ \EE_\sigma X\le-\frac{\delta_q}{2D}\,\EE_\sigma|X|
+\]
+for each of the variables $X=y^\top b_e(y)-DA_0$ and
+$X=(y-y')^\top\big(b_e(y)-b_e(y')\big)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) For an ordered list $\Lambda=(s^1,\ldots,s^n)$ of distinct slots with
+cumulative masses $c_k=\mu_{s^1}+\cdots+\mu_{s^k}$, $c_0=0$, put
+\[
+ \Phi_\Lambda(y)=\sum_{k=1}^n\big(H_w(c_k)-H_w(c_{k-1})\big)\big(d_{s^k}(y)-t\big),
+\]
+an affine function of $y$, and let $\Phi$ be the maximum of $\Phi_\Lambda$ over
+all lists, including the empty one. We claim that the active slots in layout
+order attain the maximum at $y$. Exchanging two adjacent entries of masses
+$b_1,b_2$ that follow total mass $c$ and have utilities $v_1<v_2$ changes
+$\Phi_\Lambda(y)$ by
+\[
+ (v_2-v_1)\big(H_w(c+b_1)+H_w(c+b_2)-H_w(c)-H_w(c+b_1+b_2)\big)\ge0,
+\]
+by concavity. Thus sorting by decreasing utility does not decrease the value,
+and the order among equal utilities is irrelevant. In a sorted list, deleting
+a last entry of nonpositive utility does not decrease the value, and
+appending a missing slot of positive utility and sorting again does not
+decrease it either, since $H_w$ is nondecreasing. Hence the list of active
+slots attains $\Phi(y)$. Its gradient is $-D_\mu(y)$ by
+\eqref{sg:rate-cancels}, so $-D_\mu(y)$ is a subgradient of the convex function
+$\Phi$ at $y$. Monotonicity of subgradients gives the first inequality. For the
+second, $D_\mu(y)=\sum_sc_s\mathbf e_s$ with nonnegative coefficients of total at
+most $H_w(1)=1$, supported on active slots, and $y_s<a_s-t\le A_0$ there.
+
+(b) The normalized reference has density proportional to $1/\theta_e$ with
+respect to the marked tuple law, so it suffices to prove
+$\EE[X/\theta_e]\le-(\delta_q/2D)\EE[|X|/\theta_e]$ under that law. The
+slots are independent with law $\mu$. To count ranks we break ties between
+draws of a common slot by independent uniform priorities, used at every test
+point. This does not change any bid of a true expert.
+
+For the radial variable, \eqref{sg:true-bid} gives
+\[
+ -\frac X{\theta_e}=\Big(\frac D{\theta_e}-W_m\Big)A_0
+   +\sum_{\ell\le m}w_\ell\big(A_0-y_{s_{(\ell)}}\big).
+\]
+The first term is nonnegative, since $W_m\le S_w\le S_w^+\le D/\chi$. In the
+second, each gap $A_0-y_s$ with $s$ active is positive. Fix a named draw and
+condition on its slot and priority. If it is active, the number of other draws
+ahead of it is binomial with $q-1$ trials, so by \eqref{sg:strict} its
+conditional mean coefficient is at least $\delta_q$, while $|w_\ell|\le D$.
+Summing over draws, the expectation of $-X/\theta_e$ is at least $\delta_q/D$
+times the expectation of the first term plus $D$ times the summed gaps, which
+bounds $\EE|X|/\theta_e$.
+
+For the pair variable, $\theta_e$ cancels and $X/\theta_e$ depends only on
+the true orders at $y$ and $y'$ on the options $0,\ldots,q$. Pass from the
+order at $y$ to the order at $y'$ by adjacent exchanges, moving the elements
+in their order at $y'$ successively forward to their final positions. Each
+pair of options ordered differently at $y$ and $y'$ is exchanged exactly once,
+and no other pair is exchanged. When $j$ passes $i$, the options ahead of both
+are those before $j$ at $y'$ together with those before $i$ at $y$. An
+exchange changes $b_e/\theta_e$ as follows. If ground is ahead of both
+inside options there is no change. If both are inside and ahead of ground,
+with $k$ inside options ahead, the change is
+$(w_{k+1}-w_{k+2})(\mathbf e_{s_j}-\mathbf e_{s_i})$. If $i$ is inside and $j$
+is ground the change is $-w_{k+1}\mathbf e_{s_i}$, and if $i$ is ground it is
+$w_{k+1}\mathbf e_{s_j}$. The utility comparisons at $y$ and at $y'$ give
+$(y-y')^\top(\mathbf e_{s_j}-\mathbf e_{s_i})\ge0$ in the first case,
+$(y-y')^\top\mathbf e_{s_i}\le0$ in the second and
+$(y-y')^\top\mathbf e_{s_j}\ge0$ in the third. Hence $-X/\theta_e$ is a sum over
+exchanges of a coefficient ($w_{k+1}-w_{k+2}$ or $w_{k+1}$) times a nonnegative
+displacement. Condition on the two exchanged options with their slots and
+priorities. Whether ground is ahead is then determined, and each other draw is
+ahead of both independently with a common probability, so $k$ is binomial with
+$q-2$ or $q-1$ trials. By \eqref{sg:strict} the conditional mean coefficient is
+at least $\delta_q$, and every coefficient is at most $2D$ in absolute value.
+Summing over pairs proves the claim.
+\end{proof}
+
+\subsection{Second moments of weighted order statistics}\label{sg:sec-moment}
+
+Let $U_1,\ldots,U_q$ be independent uniform points of $(0,1]$ with order
+statistics $U_{(1)}<\cdots<U_{(q)}$. For a bounded measurable payoff
+$a:(0,1]\to\R$ put $G(a)=\sum_jw_ja(U_{(j)})$ and
+\[
+ \Upsilon(a,a')=\EE\sum_{j\ne k}w_jw_k\,a(U_{(j)})\,a'(U_{(k)}),
+\]
+a symmetric bilinear form. Suppose that $w_j=0$ implies $w_{j+1}=0$, and define
+the ratios $\tau_j=-w_{j+1}/w_j$ for $j<q$, with $\tau_j=0$ when
+$w_j=w_{j+1}=0$, and $\tau_q=0$. The second moment of a payoff that is $\pm1$
+can be much smaller than $S_w^2$, because the cross terms nearly cancel.
+
+\begin{lemma}[Second moments]\label{sg:moment}
+\begin{enumerate}[label=(\alph*)]
+\item Let $V_1<\cdots<V_{q-2}$ be the order statistics of $q-2$ independent
+uniform points, cutting $(0,1]$ into gaps $\mathcal J_1,\ldots,\mathcal J_{q-1}$ in order.
+For a payoff $a$ put $\mathfrak b_j=\int_{\mathcal J_j}a$ and
+$\Sigma_j=\sum_{\ell\le j}w_\ell\mathfrak b_\ell$. Then
+\[
+ \Upsilon(a,a)=-q(q-1)\,\EE\sum_{j=1}^{q-1}(\tau_j-\tau_{j+1})\Sigma_j^2 .
+\]
+\item If $|a|\le1$ then
+\[
+ \EE\,G(a)^2\le V_w:=\sum_jw_j^2+\sum_{j=1}^{q-1}(\tau_{j+1}-\tau_j)_+\,
+ j(j+1)\max_{\ell\le j}w_\ell^2 .
+\]
+\item If $\tau_1\ge\tau_2\ge\cdots\ge\tau_q$, then $\Upsilon$ is negative
+semidefinite, $V_w=\sum_jw_j^2$, and $\EE\,G(a)^2\le\sum_jw_j^2$ whenever
+$|a|\le1$.
+\item Suppose in addition to (c) that $W_q=1$, $W_j\ge0$ for all $j$, and let
+$W_*=\max_jW_j$. Let $\eta,C\ge0$ and suppose that the polynomial
+\begin{equation}\label{sg:tangent-pol}
+ \Pi(u)=\sum_{j=0}^{q-1}\binom{q-1}ju^j(1-u)^{q-1-j}\,w_{j+1}
+ \Big[\eta-2C\big(w_{j+1}-1+2W_*\mathbf 1\{j>0,\ w_{j+1}>0\}\big)\Big]
+\end{equation}
+is nonnegative on $[0,1]$. If $a:(0,1]\to[-1,1]$ equals $1$ almost everywhere
+on $(0,z']$, then
+\[
+ \EE\big[\eta G(a)-CG(a)^2\big]\ge B(z'):=\EE\big[\eta(2W_I-1)-C(2W_I-1)^2\big],
+ \qquad I\sim\Bin(q,z').
+\]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) Write $\Upsilon(a,a)$ as a sum over ordered pairs of distinct named points
+$U_l,U_{l'}$. Condition on the other $q-2$ points, which form the gaps. If $U_l$
+lies in gap $i$ and $U_{l'}$ in gap $j>i$, their ranks are $i$ and $j+1$. If
+both lie in gap $i$ their ranks are $i$ and $i+1$ in some order. Hence the
+conditional contribution of the pair is
+\[
+ \sum_{i,j=1}^{q-1}w_{\min(i,j)}w_{\max(i,j)+1}\mathfrak b_i\mathfrak b_j
+ =\sum_jw_{j+1}\mathfrak b_j\big(2\Sigma_{j-1}+w_j\mathfrak b_j\big)
+ =-\sum_j\tau_j\big(\Sigma_j^2-\Sigma_{j-1}^2\big),
+\]
+using $w_{j+1}=-\tau_jw_j$. Summation by parts with $\Sigma_0=0$ and
+$\tau_q=0$ turns the last sum into $-\sum_{j=1}^{q-1}(\tau_j-\tau_{j+1})\Sigma_j^2$.
+There are $q(q-1)$ ordered pairs, all with the same law.
+
+(b) The diagonal part of $\EE G(a)^2$ is at most $\sum_jw_j^2$. In (a),
+$-(\tau_j-\tau_{j+1})\Sigma_j^2\le(\tau_{j+1}-\tau_j)_+\Sigma_j^2$ and
+$\Sigma_j^2\le\max_{\ell\le j}w_\ell^2\,(\sum_{\ell\le j}|\mathfrak b_\ell|)^2$. The last
+sum is at most the right end of gap $j$, which is $V_j$ for $j\le q-2$ and $1$
+for $j=q-1$. Since $V_j$ has the Beta$(j,q-1-j)$ law,
+$\EE V_j^2=j(j+1)/(q(q-1))$, which is also the value $1$ for $j=q-1$.
+
+(c) Each term of (a) is then nonpositive, and $\Sigma_j$ is linear in $a$, so the
+quadratic form $\Upsilon$ is negative semidefinite.
+
+(d) Put $a_*=2\mathbf 1_{(0,z']}-1$, so that $G(a_*)=2W_I-1$ with $I$ the number
+of points in $(0,z']$. The diagonal part of $\EE G(a)^2$ is at most
+$\sum_jw_j^2$, which is the diagonal part for $a_*$. Negative semidefiniteness
+gives $\Upsilon(a,a)\le\Upsilon(a_*,a_*)+2\Upsilon(\delta,a_*)$ with $\delta=a-a_*$.
+Hence the claim follows from
+\[
+ \eta\,\EE\big(G(a)-G(a_*)\big)-2C\,\Upsilon(\delta,a_*)\ge0 .
+\]
+The function $\delta$ is nonnegative and vanishes on $(0,z']$. Fix a named
+point at $u>z'$ with $J$ other points before it, $m$ of which lie in $(0,z']$.
+Its rank is $J+1$, and the other points contribute
+$W_m-(W_J-W_m)-(1-W_{J+1})=2W_m-1+w_{J+1}$ to $\sum_kw_ka_*(U_{(k)})$. Thus the left
+side equals
+\[
+ q\int_{z'}^1\delta(u)\,\EE\Big[w_{J+1}\big(\eta-2C(2W_m-1+w_{J+1})\big)\Big]du,
+ \qquad J\sim\Bin(q-1,u).
+\]
+If $w_{J+1}>0$ we bound $W_m\le W_*$, and $W_m=0$ when $J=0$. If $w_{J+1}<0$ we
+bound $W_m\ge0$. The resulting conditional expectation is $\Pi(u)\ge0$.
+\end{proof}
+
+\subsection{The local log numerator}\label{sg:sec-lognum}
+
+The local log numerator of a probe is the logarithm of the product of the
+factors applied to a local expert, without the normalizing denominator
+$1+\eta\varepsilon_{\rm sg}$ of Definition~\ref{sg:signed-contract}. The next
+lemma bounds its integral against a true local reference. Part (a) serves the
+rows with labelled copies and part (b) the rows with boosted-count rates. For
+part (b) fix analysis weights $w^\circ$, put
+\[
+ S_*=S_{w^\circ},\quad V=\sum_j(w^\circ_j)^2,\quad W_*=\max_jW^\circ_j,\qquad
+ C_k\ge\frac{-\log(1-\eta\theta_kS_*)-\eta\theta_kS_*}{\theta_kS_*^2}
+ \quad(0\le k\le q),
+\]
+\begin{gather*}
+ \Lambda_k(u)=S_*^2\Pr\big(\Bin(q,u)\ge k\big)-(S_*^2-V)u^q,\\
+ B_0(z)=\EE\big[\eta(2W^\circ_I-1)-C_0(2W^\circ_I-1)^2\big],\qquad I\sim\Bin(q,z).
+\end{gather*}
+
+\begin{lemma}[Local log numerator]\label{sg:lognum}
+Fix a rule, a true local reference $\sigma$ with mass parameter $M$ and mark
+probability $\pi$, a test price $y$ and a feedback $f$ with layout $a,\hat f$.
+Suppose $0\le z\le a$ and $\hat f=1$ on $(0,z]$.
+\begin{enumerate}[label=(\alph*)]
+\item (Labelled copies.) Let $S=S_w+\varphi$ with $\eta\chi S<1$, and let $V'$
+bound $\EE G^2$ for $G=\sum_{\ell\le m}w_\ell\hat f'(U_{(\ell)})-\varphi\mathbf 1\{m>0\}$,
+uniformly over slot laws and profiles $\hat f'$ with values in $[-1,1]$. If
+$P_w\ge0$ on $[0,z]$, then
+\[
+ \int\log\big(1+\eta g_e(y;f)\big)\,d\sigma\ge
+ M\Big[\eta\Big(2H_w(z)-\int_0^1|P_w|-\varphi\Big)-b(1)-\pi^q\big(b(\chi)-b(1)\big)\Big],
+\]
+where $b(\theta)=\eta^2\theta V'/(2(1-\eta\theta S))$.
+\item (Boosted-count rates.) Let $\varphi=0$ and $w=(1-\zeta)w^\circ+\zeta u$ as
+in Lemma~\ref{sg:shape}(c), where $w^\circ$ satisfies the hypotheses of
+Lemma~\ref{sg:moment}(c),(d) with $C=C_0$. Suppose
+$C_0\le C_1\le\cdots\le C_q$, $\eta\chi S_*<1$, and
+$e_\zeta\ge\eta\zeta(S_*+1)/(1-\eta\chi S_*)$. Then for every $z'\le z$
+\[
+ \int\log\big(1+\eta g_e(y;f)\big)\,d\sigma\ge
+ M\Big[B_0(z')-e_\zeta-\sum_{k=1}^q(C_k-C_{k-1})\Lambda_k(\pi)\Big].
+\]
+\item (Success.) If $z=a$ and $W_j\ge\varphi$ for $1\le j\le q$, then every true
+gain $g_e(y;f)$ is nonnegative. Under the hypotheses of (b), if $z=a$ and
+$H_{w^\circ}$ is nondecreasing, then for every
+$0<A_+\le\log(1+\eta\chi W_*)/(\chi W_*)$
+\[
+ \int\log\big(1+\eta g_e(y;f)\big)\,d\sigma\ge M\max\big(0,\ A_+H_{w^\circ}(a)-e_\zeta\big).
+\]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Write $G=g_e(y;f)/\theta_e$. By \eqref{sg:true-bid} and the representation
+in the proof of Lemma~\ref{sg:coverage}(c), $G=G(\hat f)-\varphi\mathbf 1\{U_{(1)}\le a\}$
+depends only on the points, and
+$\int\log(1+\eta g_e)\,d\sigma=M\,\EE[\theta_e^{-1}\log(1+\eta\theta_eG)]$.
+
+(a) Here $|G|\le S$ and $\eta\theta_e|G|<1$. From
+$\log(1+x)\ge x-x^2/(2(1-|x|))$ for $|x|<1$ we get
+$\theta^{-1}\log(1+\eta\theta G)\ge\eta G-b(\theta)G^2/V'$. Let $E$ be the
+event that all marks are one; then $b(\theta_e)=b(1)+\mathbf 1_E(b(\chi)-b(1))$.
+We have $\EE G^2\le V'$. Conditional on $E$ the draws are still independent and
+identically distributed, so $\EE[\mathbf 1_EG^2]\le\pi^qV'$. Finally
+Lemma~\ref{sg:coverage}(c) gives
+$\EE G=\int_0^aP_w\hat f-\varphi(1-(1-a)^q)$. Since $\hat f=1$ and $P_w\ge0$ on
+$(0,z]$, $\int_0^zP_w\hat f=H_w(z)$ and
+$\int_z^aP_w\hat f\ge-\int_z^1|P_w|=H_w(z)-\int_0^1|P_w|$.
+
+(b) Let $G^\circ=G^\circ(\hat f)$ be the analogous sum with weights $w^\circ$.
+Then $|G^\circ|\le S_*$, $|G|\le S_w\le(1-\zeta)S_*+\zeta\le S_*$ because
+$S_*\ge W^\circ_q=1$, and $|G-G^\circ|\le\zeta\sum_j|u_j-w^\circ_j|\le\zeta(1+S_*)$.
+The derivative of $x\mapsto\theta^{-1}\log(1+\eta\theta x)$ on
+$[-S_*,S_*]$ is at most $\eta/(1-\eta\chi S_*)$, so replacing $G$ by $G^\circ$
+costs at most $e_\zeta$. For $|x|\le X<1$ the series of the logarithm gives
+$\log(1+x)\ge x-(x/X)^2(-\log(1-X)-X)$. With $x=\eta\theta_kG^\circ$ and
+$X=\eta\theta_kS_*$ this yields
+$\theta_k^{-1}\log(1+\eta\theta_kG^\circ)\ge\eta G^\circ-C_k(G^\circ)^2$.
+Let $K=\sum_l\varkappa_l$, so $\theta_e=\theta_K$, $K\sim\Bin(q,\pi)$, and
+$C_K=C_0+\sum_{k=1}^K(C_k-C_{k-1})$. Lemma~\ref{sg:moment}(d) applied to the
+profile $\hat f$, which equals one on $(0,z']$, gives
+$\EE[\eta G^\circ-C_0(G^\circ)^2]\ge B_0(z')$. For $k\ge1$,
+\[
+ \EE\big[\mathbf 1\{K\ge k\}(G^\circ)^2\big]\le
+ S_*^2\big(\Pr(K\ge k)-\pi^q\big)+\pi^qV=\Lambda_k(\pi),
+\]
+because conditional on $K=q$ the draws are independent with the law $\mu$
+restricted to the marked slots, and Lemma~\ref{sg:moment}(c) applies to that
+law.
+
+(c) On a true expert every active option has payoff one, so
+$g_e=\theta_e(W_m-\varphi\mathbf 1\{m>0\})\ge0$. Under (b) the gain with the
+actual weights is $\theta_eW_m\ge0$ by $W_m=(1-\zeta)W^\circ_m+\zeta\sum_{j\le m}u_j$,
+so its log is nonnegative. Also $G^\circ=W^\circ_m\in[0,W_*]$. By concavity of
+$x\mapsto\log(1+\eta\theta x)$ and since $\log(1+x)/x$ decreases,
+$\theta^{-1}\log(1+\eta\theta x)\ge A_+x$ on $[0,W_*]$ for $\theta\le\chi$.
+Lemma~\ref{sg:coverage}(c) gives $\EE W^\circ_m=H_{w^\circ}(a)$, and the
+perturbation costs at most $e_\zeta$ as in (b).
+\end{proof}
+
+The order at the test price is related to surpluses at the posted price by a
+retention property, which the pricing procedures provide through
+Lemma~\ref{ex:posting}.
+
+\begin{lemma}[Retention]\label{sg:retention}
+Suppose every comparison of an expert of the class that holds weakly at the
+test price $y$ also holds weakly at the posted price $Y$, that is,
+$A_{ij}(y)\ge0$ implies $A_{ij}(Y)\ge0$. Then for a true expert with threshold
+$t$ and slots $s,s'$ in two of its positions:
+(i) if $d_s(Y)>t$ then $s$ is active at $y$;
+(ii) if $d_s(Y)>d_{s'}(Y)$ then $s$ beats $s'$ at $y$;
+(iii) if $s$ is active at $y$ then $d_s(Y)\ge t$.
+\end{lemma}
+
+\begin{proof}
+If ground beat $s$ at $y$, then $A_{0i}(y)\ge0$ for the position $i$ of $s$,
+hence $A_{0i}(Y)\ge0$, that is $d_s(Y)\le t$ by \eqref{sg:true-comparisons}. This
+proves (i), and (ii) is the same argument for two inside options. For (iii),
+activity gives $A_{i0}(y)\ge0$, hence $d_s(Y)-t=A_{i0}(Y)\ge0$.
+\end{proof}
+
+In particular, a set of slots with $d_s(Y)>t$ that is an upper set for $d(Y)$,
+with strict inequality towards every slot outside it, occupies an initial
+interval of the layout at $y$ and consists of active slots. Indeed by (ii) each
+of its slots beats each outside slot at $y$; with \eqref{sg:true-comparisons}
+this means larger surplus at $y$ or equal surplus and earlier slot order, which
+is the layout order. Lemma~\ref{sg:retention} applies to any two slots $s,s'$,
+since descriptors may carry any tuple of slots (Definition~\ref{ex:descriptor})
+and every row has $q\ge2$, so the class contains a true expert with threshold
+$t$ having $s$ and $s'$ in two of its positions. Slots outside the support of
+$\mu$ have empty intervals and play no role in the layout.
+
+\subsection{What pricing must deliver}\label{sg:sec-contract}
+
+Winner markets are priced to the market contract~\eqref{ex:contract}, uniformly
+over all feedback. For signed classes we need a different interface, since the
+test price may be chosen after the feedback and since a pricing attempt may
+instead produce a correction.
+
+\begin{definition}[Signed pricing contract]\label{sg:signed-contract}
+Let a signed class with rule $(w,\varphi,\theta)$ and learning rate $\eta$ be
+given, together with an allowance $\varepsilon_{\rm sg}\in(0,1)$, a correction
+gain $\xi\in(0,1]$ and a floor $\kappa_{\min}\in(0,1)$. Put
+$K_{\rm c}=\lceil3\chi/\xi\rceil$. Pricing at a probe meets the contract if it
+first applies at most $K_{\rm c}$ corrections and then performs one of the two
+alternatives (P) and (E).
+\begin{itemize}[leftmargin=*]
+\item A \emph{correction} multiplies the current weight of each expert $e$ of
+the class by a positive rational $\kappa_e\ge\kappa_{\min}$ such that
+$\sum_ew_e\kappa_e\le\sum_ew_e$ for the current pricing weights $w_e$, and such
+that $\int\log\kappa_e\,d\sigma\ge\xi\,\sigma(\text{total})$ for every true local
+reference $\sigma$ of the class (Definition~\ref{sg:reference}, any consistent
+hypothesis, threshold, slot law and marked tuple law).
+\item (P) \emph{Post.} It posts $Y$ before the child is called. After the
+feedback $f$ is known it selects a test price $y$ such that $A_{ij}(y)\ge0$
+implies $A_{ij}(Y)\ge0$ for every expert of the class. It applies the factors
+$(1+\eta g'_e)/(1+\eta\varepsilon_{\rm sg})$, where the gains satisfy
+$g'_e\ge g_e(y;f)$ on true experts, $\eta|g'_e|<1$, and
+$\sum_ew_eg'_e\le\varepsilon_{\rm sg}\sum_ew_e$.
+\item (E) \emph{Exhaustion.} It has applied exactly $K_{\rm c}$ corrections. It
+posts the price $Y=0$, or the grid price of Lemma~\ref{ex:posting} at any
+test price, and applies no further factor.
+\end{itemize}
+\end{definition}
+
+For the fixed-point rows the gains are $g'_e=g_e(y;f)$ and the test price is
+a price at which the comparisons are read. In the linear-programming row the
+comparisons are read at a perturbed point and $g'_e$ is a gain with an
+ambiguity credit; Lemma~\ref{pc:lp-signed} gives the details. The number of
+corrections per probe is at most $K_{\rm c}$, which depends only on $\chi$ and $\xi$
+(a constant for linear programming, Lemma~\ref{pc:lp-signed}; $\softO(L_d)$ for
+fixed points, Lemma~\ref{pc:fp-signed}).
+
+\begin{lemma}[Consequences of the contract]\label{sg:contract-use}
+Suppose pricing meets Definition~\ref{sg:signed-contract} at a probe, and
+$\eta\chi(S_w+\varphi)<1$.
+\begin{enumerate}[label=(\alph*)]
+\item Every factor applied at the probe is positive and has mean at most
+one under the weights it multiplies, so it is priced on those weights in
+the sense of Lemma~\ref{ex:wealth}(a). If pricing meets the contract at
+every probe of the class, Lemma~\ref{ex:wealth}(b),(c) apply to the class.
+\item Let $\sigma$ be a true local reference of the class with mass parameter
+$M$, and let $N_e$ be the local log numerator of expert $e$ at the probe. In
+case (P), $\int N_e\,d\sigma\ge\int\log(1+\eta g_e(y;f))\,d\sigma$. In case (E),
+$\int N_e\,d\sigma\ge3M$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) Each correction and the ordinary update have pricing mean at most one, by
+the definition, and they are positive since $\kappa_e>0$ and $\eta|g'_e|<1$. (b) A
+true expert has $|g_e(y;f)|\le\theta_e(S_w+\varphi)$ by \eqref{sg:true-bid},
+so $1+\eta g_e(y;f)>0$ and the logarithms are defined. Every
+correction contributes at least $\xi\sigma(\text{total})\ge0$, and in case (P)
+$\log(1+\eta g'_e)\ge\log(1+\eta g_e(y;f))$ on true experts. In case (E) the
+corrections contribute at least $K_{\rm c}\xi\,\sigma(\text{total})\ge
+(3\chi/\xi)\xi M/\chi=3M$.
+\end{proof}
+
+In all rows below, every local target is at most $M\eta(2S_w+1)<3M$, so case
+(E) meets each lower bound required of a probe. Lemma~\ref{pc:fp-signed} and
+Lemma~\ref{pc:lp-signed} show that the pricing procedures meet the contract.
+
+\subsection{Signed rows}\label{sg:sec-rows}
+
+A signed row is a certified row in the format of Definition~\ref{pr:row}. Its
+data are the arity $q$, an odd number $r$ of probes, a rule as in
+Definition~\ref{sg:rule}, a learning rate $\eta$, states $0,\ldots,K$, and
+rationals
+\[
+ B>1,\quad 0<\omega<1,\quad 0<\rho<1,\quad \bar f>0,\quad
+ 1=g_0<g_1<\cdots<g_K,\quad M_i>0,\quad 0<F_{ij}\le1 .
+\]
+A median row also has charges $c_i>0$. A list row has scales $\gamma_i>0$ and
+a trimming fraction $0<\alpha<1/2$, as in Lemma~\ref{pr:charge-test}. All exit
+fractions of a signed row are $1/r$, so its largest single-exit floor
+(Section~\ref{pr:analysis}) is $\bar{\mathcal L}=-\log(1-1/r)$. The certificates
+use the rational upper bound $\bar L_{\rm sg}=1/(r-1)\ge\bar{\mathcal L}$. Put
+\[
+ Z=1+(B-1)\omega,\quad \beta=B/Z,\quad A_*=\sqrt B/Z,\quad x_0=\rho/\beta,
+\]
+and for states $i,j$
+\begin{gather*}
+ \bar w_{ij}=\frac{Zg_i/g_j-1}{B-1},\quad u_{ij}=\bar w_{i,j+1}\ (\bar w_{i,K+1}=0),\quad
+ b_{ij}=\beta\frac{g_j}{g_i},\\
+ f_{ij}=F_{ij}\frac{\bar f}{g_i},\quad
+ \lambda_{ij}=\frac{x_0}{b_{ij}^q},\quad T_{ij}=\frac{1/b_{ij}-u_{ij}}{1-u_{ij}},
+\end{gather*}
+together with $h_i=\bar w_{i0}$ and $p_j=(B-\beta g_j/g_K)/(B-1)$. The certificates
+check $0\le u_{ij}<\bar w_{ij}<1$, $b_{ij}>1$, $0<T_{ij}<1$ and the identity
+$b_{ij}(1+(B-1)\bar w_{ij})=B$. Since $\bar w_{ij}$ decreases in $j$, the bands
+$(u_{ij},\bar w_{ij}]$, $j=K,\ldots,0$, partition $(0,h_i]$. The \emph{row rate} is a rational $\varpi<\log A_*/\log r$.
+
+These are the quantities of Section~\ref{pr:analysis}, specialized to signed rows.
+The parameter $\omega$ is the initial rank cutoff, called $\kappa$ there, $\beta$
+is the boost in state zero, $x_0$ bounds the transfer multiplier, and $A_*$ is
+the expansion of one level. The scale $g_i$ of state $i$ records how far the
+boosts along the current run have advanced. The bands are the cells: a
+transferred rank in $(u_{ij},\bar w_{ij}]$ leads to child state $j$, its boosted
+slots are multiplied by $b_{ij}$, and its cell multiplier is $\lambda_{ij}$. The
+transferred ranks have density at most $f_{ij}$ on band $j$, where $F_{ij}$ is
+a certified fraction of the common density scale $\bar f/g_i$. The number
+$T_{ij}$ bounds the factor, relative to $b_{ij}$, that an unboosted draw receives
+under full boosts (under strict boosts it bounds the unboosted value after the
+refinement in the proof of Lemma~\ref{sg:envelope}),
+$h_i$ is the largest transferred rank, and $p_j$ bounds the mark probability in
+state $j$ (Lemma~\ref{sg:bands}). The masses $M_i$ are those of the local
+references below. The numerical values are in the certificate data
+(Appendix~\ref{as:certificates}).
+
+\paragraph{Transfers.}
+The following transitions occur only in the analysis. At a probe in state $i$
+with posted price $Y$, lay out $\mu$ by decreasing $d_s(Y)$ and let $s(w)$ be the
+surplus at rank $w$. A rank $w\in(u_{ij},\bar w_{ij}]$ leads to child state $j$ and
+child threshold $t'=\max(t,s(w))$, with a pivot at the slot of rank $w$ when
+$t'>t$. The boosted part has mass $a_0\le w$. With \emph{full boosts} it is the
+initial interval $(0,w]$. With \emph{strict boosts} it consists of the slots
+with $d_s(Y)>t'$; these lie before the slot of rank $w$, so $a_0\le w$. The
+boosted part is multiplied by $b=b_{ij}$ and the rest by $(1-ba_0)/(1-a_0)$,
+giving the child law $\mu'$ after aggregation to slots. A child draw is marked
+if it comes from the boosted part. Rows with rule (L) use full boosts and rows
+with rule (B) use strict boosts.
+
+\begin{lemma}[Bands]\label{sg:bands}
+On a transfer from state $i$ to state $j$ the unboosted multiplier lies in
+$[b_{ij}/B,1]$, every slot strictly above the child threshold receives the
+full boost $b_{ij}$, and the child mark probability is at most $p_j$. With
+strict boosts the marks are those of Definition~\ref{sg:reference} for the
+child, with $Y^{\rm prev}=Y$.
+\end{lemma}
+
+\begin{proof}
+The multiplier $(1-ba_0)/(1-a_0)$ decreases in $a_0$. At $a_0=\bar w_{ij}$ the identity
+$b(1+(B-1)\bar w_{ij})=B$ gives $1-b\bar w_{ij}=(b-1)/(B-1)$ and
+$1-\bar w_{ij}=B(b-1)/(b(B-1))$, so the multiplier is $b/B$. A slot strictly above
+$t'\ge s(w)$ lies before rank $w$, so it is boosted in both variants. The mark
+probability is $ba_0\le b_{ij}\bar w_{ij}=(B-b_{ij})/(B-1)\le p_j$, since
+$g_i\le g_K$. With strict boosts a child draw is marked exactly when its slot
+has $d_s(Y)>t'$, and $t'$ is the threshold of the child's true experts.
+\end{proof}
+
+\paragraph{References.}
+The local reference of a call in state $i$ is the true local reference
+$\sigma_i$ of Definition~\ref{sg:reference} with mass parameter $M_i$, the
+incoming slot law and the marks produced by the preceding transfer. Later
+classes are carried by a deep reference. As in
+Appendix~\ref{app:envelopes}, we use a nominal deep reference, which depends
+only on the incoming data and is common to all trials, and an executed deep
+reference, which is built after the probes of the call and is smaller. The
+nominal reference consists of product measures with constant coefficients at
+each depth offset $\ell\ge1$ (activation $\ell$ levels below the call), with one
+extra independent slot draw for a pivot born $k$ edges ahead, $0\le k<\ell$. Put
+\begin{gather*}
+ o_1=\max_{i,j}M_jT_{ij},\quad o_\chi=\max_jM_j/\chi,\quad
+ F_i^*=\max_jF_{ij}\qquad\text{(rule (L))},\\
+ m_{ijk}=\frac{M_jb_{ij}^{k-q}}{\theta_k},\quad O_i=\max_{j,k}m_{ijk},\quad
+ D_i^*=\max_{j,k}F_{ij}m_{ijk}\qquad\text{(rule (B))},\\
+ o=\max_iO_i,\quad o'=\max_iD^*_i\qquad\text{(rule (B))},
+\end{gather*}
+and, for rule (L), $o=o_1+o_\chi$. The coefficients of the nominal reference
+and the eight lists that bound the executed reference are given in
+Appendix~\ref{as:envelopes}.
+
+\begin{lemma}[Domination]\label{sg:nominal}
+In each state $i$ the nominal deep reference has total mass at most
+\[
+ R_i^*=\frac{ox_0}{1-x_0}\Big(1+\frac{\bar f}{g_i(1-\rho)}\Big),
+\]
+and its mass at offset $\ell\ge1$ is at most $o(1+\bar f)(1+\ell)\rho^\ell$.
+Each of its components is a constant multiple of a product of at most $q+1$
+independent draws from the incoming slot law, with fixed threshold data. These
+are the offset bound and the product form required by (R2) of
+Definition~\ref{pr:row}. On every probe, for every subprobability $\pi$ on ranks in $(0,h_i]$ with
+density at most $f_{ij}$ on band $j$, the nominal deep reference dominates the
+integral against $\lambda_{ij}\,d\pi(w)$ of the child's local and nominal deep
+references, carried to the corresponding later classes of the parent.
+\end{lemma}
+
+\begin{lemma}[Executed envelope]\label{sg:envelope}
+For each call in state $i$ there is a deep reference, dominated by the nominal
+one, that dominates on each of the $r$ probes the transfer of
+Lemma~\ref{sg:nominal} for the subprobability used on that probe, and whose
+mass is at most the quantity $R_i$ of Appendix~\ref{as:envelopes}. The
+reference may be chosen after the probe outcomes are known.
+\end{lemma}
+
+Both proofs are in Appendix~\ref{as:envelopes}. Only the local transfers
+involve the expert rates $\theta_e$. A transferred local measure of the child
+has density $M_j/\theta_e$ with respect to the child's tuple law, and that law
+has density up to $b_{ij}^q$ on the all-boosted event. Dividing by
+$\theta_e=\chi$ on this event keeps $o_\chi$, respectively the coefficients
+$m_{ijq}$, small.
+
+\paragraph{Median rows.}
+A median row returns the coordinatewise median of its child prices, and its
+feedback is \eqref{eq:common-feedback}. Its certificate uses the margin
+$\upsilon_{\rm m}=10^{-3}$ per unit of transferred mass, as in
+Lemma~\ref{pr:charge-median}. Any smaller positive value would serve as well;
+it enlarges the slacks of \eqref{sg:credit} and \eqref{sg:floor} but lowers
+the margin $\upsilon\le\upsilon_{\rm m}$ of (R3). For $0\le z\le h_i$ let $V_i(z)$ be the
+largest integral of $\lambda_{ij}(c_j-\upsilon_{\rm m})$ over
+subprobabilities $\pi$ on $(z,h_i]$ with density at most $f_{ij}$ on band $j$.
+A \emph{local profile} of state $i$ is a function
+$l_i^{\rm med}:[0,h_i]\to\R$ such that $M_il_i^{\rm med}$ bounds the integrated
+local log numerator of a probe from below, in the sense of the hypothesis of
+Lemma~\ref{sg:median-induction}. Lemmas~\ref{sg:rows-fp}(iii)
+and~\ref{sg:row-lp} give the profiles of the two median rows. Put
+\[
+ K_i=M_i(\log r+r\eta\varepsilon_{\rm sg})+R_i(r\bar L_{\rm sg}+\log r).
+\]
+This is the expense $K$ of Lemma~\ref{pr:accounting} for a call in state $i$:
+all exit fractions are $1/r$, every floor is at most $\bar L_{\rm sg}$, and the
+normalization allowance of a probe is $M_i\eta\varepsilon_{\rm sg}\ge
+M_i\log(1+\eta\varepsilon_{\rm sg})$. The certificate of a median row checks, in
+each state,
+\begin{align}
+ c_i+K_i&<\frac r2\big\{M_il^{\rm med}_i(z)+V_i(z)\big\}\qquad(0\le z\le h_i),
+ \label{sg:credit}\\
+ c_i&>2(M_i+R_i^*)\bar L_{\rm sg}+\upsilon_{\rm m} .\label{sg:floor}
+\end{align}
+It suffices to test $z=0$ and $z=\bar w_{ij}$ for all $j$, when $l_i^{\rm med}$ is
+concave on $[0,h_i]$. At a test value fill bands in decreasing order of
+credit per unit mass up to their capacities and total mass one. Between two
+consecutive test values interpolate the two allocations and spread each
+uniformly over the available part of its band. This is feasible since the
+capacity of the partly available band is affine in $z$, so $V_i$ dominates the
+chord of its endpoint values. Since $l_i^{\rm med}$ also dominates its chords,
+the slack of \eqref{sg:credit} at any $z$ is at least the least slack at the
+two neighbouring test values. We write $\upsilon_i>0$ for the least slack of
+\eqref{sg:credit} over $[0,h_i]$.
+
+\begin{lemma}[Failed calls of a median row]\label{sg:median-induction}
+Consider a call in state $i$ of a median signed row whose certificate gives
+\eqref{sg:credit} and \eqref{sg:floor}, and suppose pricing meets
+Definition~\ref{sg:signed-contract} at each probe of the call. Suppose that on
+every probe with child maximum surplus $d^*>t$ the integrated local log
+numerator is at least $M_il^{\rm med}_i(\min(z,h_i))$, where
+$z=\mu\{s:d_s(Y)\ge d^*\}$, and that it is nonnegative on every probe with
+$d^*\le t$. Suppose that every child that fails, in any state $j$, has
+executed score at least $c_j-\upsilon_{\rm m}$.
+
+Let the nominal reference of the call be its local reference together with
+the nominal deep reference of Lemma~\ref{sg:nominal}, possibly enlarged by further deep components of total mass at most $U_{\rm f}$,
+and let the executed reference be that of Lemma~\ref{sg:envelope}, built
+for the subprobabilities chosen in the proof below, together
+with further deep components, below the nominal ones, which dominate on each
+probe the transfer with multipliers $\lambda_{ij}$, against the subprobability
+used there, of the further components of the children's nominal references.
+Let $\xi_{\rm def}$ be the deficit of the call on its executed reference plus
+$U_{\rm f}(r\bar{\mathcal L}+\log r)$, and suppose $\xi_{\rm def}\le\upsilon_i$. Then:
+\begin{enumerate}[label=(\alph*)]
+\item if the returned price fails, the executed score is at least
+$c_i+\upsilon_i-\xi_{\rm def}\ge c_i$;
+\item the score on the nominal reference is at least
+$c_i-(R_i^*+U_{\rm f})\bar L_{\rm sg}$ if the returned price fails, and at least
+$-(M_i+R_i^*+U_{\rm f})\bar L_{\rm sg}$ always.
+\end{enumerate}
+For $U_{\rm f}=0$, \eqref{sg:floor} shows that the first bound in (b) exceeds
+$(M_i+R_i^*)\bar L_{\rm sg}+\upsilon_{\rm m}$; in state zero this gives the entry gap (R4)
+of Definition~\ref{pr:row}. Since $s_\infty=1/r$, the quantity $\xi_{\rm def}$
+is the one of (R3).
+\end{lemma}
+
+\begin{proof}
+(a) We apply Lemma~\ref{pr:accounting}. The local reference has mass at most
+$M_i$. The executed deep reference consists of the part of
+Lemma~\ref{sg:envelope}, of mass at most $R_i$, and the further components,
+of mass at most $U_{\rm f}$. All exit fractions of a signed row are $1/r$,
+including the far fraction used for classes of later runs, so every return at
+the call and at its children, also after a modification, is at least $1-1/r$,
+and every floor is at most $\bar{\mathcal L}\le\bar L_{\rm sg}$. Hence the expense of
+Lemma~\ref{pr:accounting} is at most $K_i+U_{\rm f}(r\bar{\mathcal L}+\log r)$. On each
+probe the child's nominal reference is the transfer of Lemma~\ref{sg:nominal}
+plus the child's further components. The first part is dominated by the part
+of Lemma~\ref{sg:envelope}, and the second by the further components of the
+call, so the domination hypothesis of Lemma~\ref{pr:accounting} holds. With
+the allowance $n=M_i\eta\varepsilon_{\rm sg}$ the local log numerator of
+Lemma~\ref{pr:accounting} is at least the integrated local log numerator of
+Section~\ref{sg:sec-lognum}. Thus the executed score is at least
+\begin{equation}\label{sg:median-sum}
+ \sum_{k=1}^r\Bigl(\mathcal N_k+\int\lambda(w)\,\mathrm{Sc}_{k,w}\,d\pi_k(w)\Bigr)
+ -K_i-U_{\rm f}(r\bar{\mathcal L}+\log r)-\text{deficit}
+\end{equation}
+where $\pi_k$ are the subprobabilities, with density at most $f_{ij}$ on
+band $j$, chosen below after the probe outcomes and the children's returns
+are known; the executed reference is built for these choices, as
+Lemma~\ref{sg:envelope} allows. Here $\mathcal N_k$ is the integrated local log numerator of probe $k$,
+$\lambda(w)=\lambda_{ij}$ for $w$ in band $j$, and $\mathrm{Sc}_{k,w}$ is the
+score of the child as in Lemma~\ref{pr:accounting}.
+
+Let the returned price fail. A failing median has a violating signed
+coordinate, and by Lemma~\ref{lem:common-feedback} at least $(r+1)/2$ probes
+have $d^*>t$. On such a probe put $\bar z=\min(z,h_i)$. If $z<h_i$, every rank
+$w\in(z,h_i]$ lies in a slot with $d_s(Y)<d^*$, so the child threshold
+$t'=\max(t,s(w))$ is below $d^*$ and the child fails in the state $j$ of the
+band of $w$. Take for $\pi_k$ the maximizing subprobability in the definition
+of $V_i(z)$. Since each such child has executed score at least
+$c_j-\upsilon_{\rm m}$, the transfer term of probe $k$ is at least $V_i(z)$.
+If $z\ge h_i$ take $\pi_k=0$; then the transfer term is $0=V_i(h_i)$. In both
+cases the probe contributes at least
+$M_il^{\rm med}_i(\bar z)+V_i(\bar z)\ge(2/r)(c_i+K_i+\upsilon_i)$, by the
+definition of $\upsilon_i$; this is positive. On the other probes take
+$\pi_k=0$; they contribute at least zero. Hence the sum in
+\eqref{sg:median-sum} is at least $\frac{r+1}2\cdot\frac2r(c_i+K_i+\upsilon_i)
+\ge c_i+K_i+\upsilon_i$, and the executed score is at least
+$c_i+\upsilon_i-\xi_{\rm def}$.
+
+(b) The executed reference lies below the nominal one and has the same local
+part, so the difference has mass at most $R_i^*+U_{\rm f}$, and its integrand
+is at least $-\bar L_{\rm sg}$. With (a) this gives the bound on failure. The
+unconditional bound holds since every log return is at least $-\bar L_{\rm sg}$ and
+the nominal mass is at most $M_i+R_i^*+U_{\rm f}$. For $U_{\rm f}=0$,
+\eqref{sg:floor} gives $c_i-R_i^*\bar L_{\rm sg}>(M_i+R_i^*)\bar L_{\rm sg}+\upsilon_{\rm m}$.
+\end{proof}
+
+\paragraph{The rows of the fixed-point schedule.}
+The fixed-point schedule uses three signed rows: $\mathsf S_6$ and
+$\mathsf S_5$, list rows with rule (B), and $\mathsf S_4$, a median row with
+rule (L). Their rank weights are constructed by Lemma~\ref{sg:shape}(b),(c)
+from the roots in the data, with perturbation weight $\zeta=10^{-10}$, so that
+the strict inequalities \eqref{sg:strict} hold with $\delta_q=2\zeta/(q(q+1))$.
+Pricing needs only $\delta_q>0$ (through Lemma~\ref{sg:monotone}(b)), so
+$\zeta$ is chosen small enough to have a negligible effect on the profiles.
+For $\mathsf S_6$ and $\mathsf S_5$ the analysis weights $w^\circ$ are the
+unperturbed weights, and the cost of the perturbation in
+Lemma~\ref{sg:lognum}(b) is at most $e_\zeta=10^{-9}$. Table~\ref{sg:tab-rows} lists the
+main data; the complete data are in the files cited in
+Appendix~\ref{as:certificates}. For a list row put
+\[
+ l_i(z)=B_0\big(\min(z,h_i)\big)-e_\zeta-\sum_{k=1}^q(C_k-C_{k-1})\Lambda_k(p_i),
+ \qquad S(z)=\max\big(0,A_+H_{w^\circ}(z)-e_\zeta\big),
+\]
+with the rational constants $C_k$ and $A_+$ computed by the certificate.
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{lcccccccc}
+\toprule
+row&$q$&$r$&return&rates $\theta$&$qw_1$&$\eta$&row rate $\varpi$&certified slack\\
+\midrule
+$\mathsf S_6$ (fixed point)&6&58619&list&$(1,1.679,6.453)$&8.80&.0243&.046915&.004939\\
+$\mathsf S_5$ (fixed point)&5&20355&list&$(1,1,3.343)$&6.41&.0475&.041910&.004978\\
+$\mathsf S_4$ (fixed point)&4&16229&median&$\chi=2.067$&4.70&.0454&.032045&.004977\\
+$\mathsf S_6$ (LP)&6&155001&median&$\chi=8.698$&9.29&.0162&.04407&.004948\\
+\bottomrule
+\end{tabular}
+\caption{The signed rows. For rule (B) the rates listed are
+$\theta_{q-2},\theta_{q-1},\theta_q$, and $\theta_k=1$ for $k\le q-3$.
+The weight $w_1$ is that of the unperturbed weights. The slack is the
+certified lower bound on $r$ times the margin in \eqref{as:dual} for list
+rows and on the margin in \eqref{sg:credit} for median rows. All values are
+rounded.}
+\label{sg:tab-rows}
+\end{table}
+
+\begin{lemma}[Signed rows for fixed points]\label{sg:rows-fp}
+Suppose the signed classes are priced according to
+Definition~\ref{sg:signed-contract} with $\varepsilon_{\rm sg}=10^{-12}$. Then
+the rows $\mathsf S_6,\mathsf S_5,\mathsf S_4$ of Table~\ref{sg:tab-rows} are
+certified rows in the format of Definition~\ref{pr:row}, with the row rates
+listed there. Specifically:
+\begin{enumerate}[label=(\roman*)]
+\item On every transfer the multipliers lie in $[b'/B,b']$ with
+$b'=\beta g_j/g_i>1$, slots strictly above the new threshold receive $b'$,
+$\lambda_{ij}=(\rho/\beta)/b'^{\,q}$ with $\rho<1$, and rank densities are at
+most $f_{ij}$.
+\item For $\mathsf S_6$ and $\mathsf S_5$, with list length $J=10^9+1$, the
+hypotheses of Lemma~\ref{pr:charge-test} hold with the profiles $l_i$ and $S$,
+the cells $(u_{ij},\bar w_{ij}]$ with multipliers $\lambda_{ij}$ and density caps
+$f_{ij}$, the expense bounds $P_i$ of Appendix~\ref{as:certificates} and the
+nominal masses $M_i+R_i^*$.
+\item For $\mathsf S_4$, \eqref{sg:credit} and \eqref{sg:floor} hold with
+$l^{\rm med}_i(z)=\eta(2H_w(z)-1)-b(1)-p_i^4(b(\chi)-b(1))$, where $b$ is as in
+Lemma~\ref{sg:lognum}(a) with $S=S_w$ and $V'=(1-\zeta)V_{w^\circ}+\zeta$, and
+the hypotheses of Lemma~\ref{sg:median-induction} on local log numerators
+hold.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(i) is Lemma~\ref{sg:bands} with the definitions of $b_{ij}$ and
+$\lambda_{ij}$. The row rates are certified as described in
+Appendix~\ref{as:certificates}.
+
+Conditions (R1)--(R5) of Definition~\ref{pr:row} follow from (i)--(iii).
+(R1) is (i). (R2) holds with $U_i=M_i+R_i^*$ by
+Lemmas~\ref{sg:nominal} and~\ref{sg:envelope}. (R3) follows from (ii) and
+Lemma~\ref{pr:charge-test} for $\mathsf S_6,\mathsf S_5$, and from (iii) and
+Lemma~\ref{sg:median-induction}(a) for $\mathsf S_4$. Both lemmas allow a
+deficit and further deep components whose total expense is at most the least
+slack $\upsilon_i$ of the state. Hence (R3) holds with margin $\upsilon$, the
+least $\upsilon_i$ over the states, decreased if necessary to at most $.002$
+for the list rows and to at most $\upsilon_{\rm m}$ for $\mathsf S_4$. (R4) is
+the floor test $\gamma_0/2-P_0>2(M_0+R_0^*)\bar L_{\rm sg}+.002$ verified in the
+proof of (ii), respectively \eqref{sg:floor}, in state zero, since
+$T_0^{\rm mid}\ge\gamma_0/2-P_0$ and $\bar{\mathcal L}\le\bar L_{\rm sg}$.
+(R5) holds with the row rates of Table~\ref{sg:tab-rows} and any positive slope
+below $\log(\beta^{q+1}/\rho)/\log r$, which is positive since $\beta>1>\rho$.
+
+(ii) Fix a probe in state $i$, with posted price $Y$, selected test price $y$
+and child fraction function $p(\cdot)$ as in Lemma~\ref{pr:coupling}. By
+Lemma~\ref{sg:contract-use}(b), case (E) gives local log numerator at least
+$3M_i$, which exceeds $M_i$ times both profiles. In case (P), for the fixed realized test price, the gain $g_e(y;\cdot)$ of a
+true expert is the restriction of an affine function on the slot cube
+$[-1,1]^S$, namely \eqref{sg:true-bid} with $f_s$ replaced by a coordinate
+$u_s$. Concavity of the logarithm therefore allows the averaging of
+Lemma~\ref{pr:coupling}(d): it suffices to prove the profile bounds for the
+auxiliary sign vectors $\varsigma\in\{-1,1\}^S$, conditionally on the
+auxiliary uniform $U'$. The layout and Lemma~\ref{sg:lognum} use the feedback
+only through the values $f_s$, $s\in S$, so they apply verbatim with
+$\varsigma$ in place of these values. The
+earlier corrections contribute nonnegatively.
+
+On $\{U'\le p\}$ the protected set of Lemma~\ref{pr:coupling} has mass $z$,
+consists of slots with $d_s(Y)>t$ and positive auxiliary signs, and is an
+initial segment for $d(Y)$ including whole ties. By Lemma~\ref{sg:retention}
+and the remark following it, it occupies $(0,z]$ in the layout at $y$ and is
+active, so the profile $\hat f$ of the auxiliary signs equals one on $(0,z]$. By
+Lemma~\ref{sg:bands} the mark probability is at most $p_i$. The certificate
+checks that the ratios $\tau_j$ of $w^\circ$ are nonincreasing, that
+$w^\circ_j=0$ implies $w^\circ_{j+1}=0$, that the prefix sums are nonnegative,
+that the polynomial \eqref{sg:tangent-pol} with $C=C_0$ is nonnegative on
+$[0,1]$, that $C_k$ is nondecreasing, that $\eta\chi S_*<1$ and
+$\eta\zeta(S_*+1)/(1-\eta\chi S_*)<e_\zeta$, and that $\Lambda_k$ is
+nondecreasing on $[0,p_i]$. Lemma~\ref{sg:lognum}(b) with $z'=\min(z,h_i)$
+gives the bound $M_il_i(z)$. The certificate checks that $B_0$ is nondecreasing
+and concave on $[0,h_K]\supseteq[0,h_i]$, so $l_i$ is nondecreasing and concave
+on $[0,h_i]$.
+
+On $\{U'>p\}$ every slot with $d_s(Y)\ge t$ has positive auxiliary sign. By
+Lemma~\ref{sg:retention}(iii) every slot active at $y$ has $d_s(Y)\ge t$, so
+$\hat f=1$ on $(0,a]$, and by Lemma~\ref{sg:retention}(i) the slots with
+$d_s(Y)>t$ are active, so $a\ge z_t=\mu\{s:d_s(Y)>t\}$. The certificate checks
+that $A_+\le\log(1+\eta\chi W_*)/(\chi W_*)$, and $H_{w^\circ}$ is
+nondecreasing by Lemma~\ref{sg:shape}. Lemma~\ref{sg:lognum}(c) gives at least
+$M_iS(a)\ge M_iS(z_t)$, and $S$ is nonnegative and nondecreasing.
+
+Domination of the transferred child references with multipliers $\lambda_{ij}$
+and density caps $f_{ij}$ is Lemma~\ref{sg:envelope}, and the nominal masses
+are bounded by Lemma~\ref{sg:nominal}. The expense $K_i$ of
+Lemma~\ref{pr:accounting} consists of the exits, at most $(M_i+R_i)\log r$, the
+floor shifts of the child returns, at most $rR_i\bar L_{\rm sg}$, and the normalization,
+at most $rM_i\eta\varepsilon_{\rm sg}$. The certificate computes an upper
+estimate $P_i$ of their sum plus $.002$, which serves as the constant $P_i$ in
+the target~\eqref{pr:target}, and checks $\gamma_i/(2\cdot10^9)<.0005$. Since
+$J=10^9+1$, this gives (H5) of Lemma~\ref{pr:charge-test} with slack above
+$.0015$. It also checks the strict floor test
+$\gamma_i/2-P_i>2(M_i+R_i^*)\bar L_{\rm sg}+.002$, the cutoff test and the dual tests
+\eqref{as:dual} of Lemma~\ref{pr:charge-test} at all their test values. The
+exact statements are in Appendix~\ref{as:certificates}. The values $J=10^9+1$,
+$.002$ and $.0005$ have no special role: any odd list length $J$ and
+positive slacks for which the certified inequalities hold would serve, and
+these were chosen to keep the slacks well above the rounding of the
+certificate.
+
+(iii) The weights satisfy Lemma~\ref{sg:shape}(a), so $P_w\ge0$ and
+$\int|P_w|=1$. By convexity of the square and $|\sum_\ell u_\ell\hat f(U_{(\ell)})|\le1$,
+the second moment of $G$ for $w=(1-\zeta)w^\circ+\zeta u$ is at most
+$(1-\zeta)V_{w^\circ}+\zeta$, with $V_{w^\circ}$ from Lemma~\ref{sg:moment}(b).
+Fix a probe with $d^*>t$ in case (P), and let $Z'$ be the set of slots with
+$d_s(Y)\ge d^*$, of mass $z$. For $s\in Z'$, $d_s(x)\le d^*\le d_s(Y)$, so
+$x_s\ge Y_s$; at equality $s$ maximizes surplus at $x$ with value $d^*>t\ge0$,
+so its label and hence its feedback are positive. Since $d^*>t$ and slots
+outside $Z'$ have surplus below $d^*$ at $Y$, Lemma~\ref{sg:retention} places
+$Z'$ in $(0,z]$ of the layout at $y$, as active slots. Lemma~\ref{sg:lognum}(a)
+with $z$ replaced by $\min(z,h_i)$ and Lemma~\ref{sg:contract-use}(b) give the
+local bound. On probes with $d^*\le t$, every slot active at $y$ has
+$d_s(Y)\ge t\ge d^*$ by Lemma~\ref{sg:retention}(iii), hence positive feedback
+by the same argument: if $d_s(Y)>d^*$ then $x_s>Y_s$, and if
+$d_s(Y)=d^*$ then $d^*=t\ge0$, and either $x_s>Y_s$ or $s$ maximizes surplus at
+$x$ with value $t\ge0$, so that its label is positive. Then
+Lemma~\ref{sg:lognum}(c) gives a nonnegative local term, since the prefix sums
+are nonnegative. The concavity of $l^{\rm med}_i$ follows from that of $H_w$.
+The certificate verifies \eqref{sg:credit} at its test values with the stated
+slack, and \eqref{sg:floor}.
+\end{proof}
+
+The two rate mechanisms reflect a difference between list rows and median
+rows. A list row must be analyzed through the coupled signs of
+Lemma~\ref{pr:coupling}, which requires the profile to be proved for every
+sign pattern of the protected type. The tangent bound of
+Lemma~\ref{sg:moment}(d) gives this for any payoff in $[-1,1]$, and its constant
+$C_k$ depends on the rate. Rule (B) then lets the rate grow gradually with the
+number of boosted entries, at the price of one maximum over $k$ in the
+coefficient $O_i$. A median row needs only the event of a hit, for which rule
+(L) with its two copies is simpler.
+
+\paragraph{The row of the linear-programming schedule.}
+The linear-programming schedule uses one signed row, a median row of arity six
+with rule (L), full boosts and explicit weights
+\[
+ w=(1.5477421,\,-.7978869,\,.3336303,\,-.1009181,\,.0190893,\,-.0016567)
+\]
+(exact decimals), found by a numerical search; any weights that pass the
+checks below would serve. Its coverage $H_w$ is not concave on $[0,1]$, and the
+market charges the activation fee $\varphi=.049$. Put $\nu=.0018$ and
+$c_9=1.04$. The constant $\nu$ bounds the excess of $\int_0^1|P_w|$ over one,
+which the local profile pays as $\eta\nu$; the fee $\varphi$ absorbs the error
+of the comparison \eqref{sg:lp-approx}; and $c_9$ is the comparison factor that
+pricing uses through Lemma~\ref{sg:active-prefix}. The certificate checks
+\begin{gather}
+ W_6=1,\qquad W_j\ge\varphi\quad(1\le j\le6),\label{sg:lp-prefix}\\
+ P_w>0\ \text{and nonincreasing on }[0,1/4],\qquad
+ \int_0^1|P_w(z)|\,dz\le1+\nu,\label{sg:lp-shape}\\
+ \int_0^a\big|P_w(z)-9c_9(1-z)^8\big|\,dz\le\varphi\big(1-(1-a)^6\big)
+ \qquad(0\le a\le1).\label{sg:lp-approx}
+\end{gather}
+The second line makes $H_w$ increasing and concave on $[0,1/4]$, and the
+certificate checks $\bar w_{ij}\le1/4$ for all bands. The bound
+$\log(\beta^{q+1}/\rho)/\log r=\log(\beta^7/\rho)/\log r$ on the slope in (R5) of
+Definition~\ref{pr:row} is certified to exceed $.836$, so the row has a
+rational slope $\hat\varpi>.836$, which the history cost of
+Theorem~\ref{hs:lp-cost} uses.
+
+\begin{lemma}[Signed row for linear programming]\label{sg:row-lp}
+Suppose the signed class is priced according to
+Definition~\ref{sg:signed-contract} with $\varepsilon_{\rm sg}=10^{-8}$, where
+on true experts $g'_e$ dominates the gain of Definition~\ref{sg:rule} at the
+selected test price. Then the row is a certified median row in the format of
+Definition~\ref{pr:row}, with row rate $\varpi=.04407$ and a slope $\hat\varpi>.836$.
+Inequalities \eqref{sg:credit} and \eqref{sg:floor} hold with
+\[
+ l^{\rm med}_i(z)=\eta\big(2H_w(z)-1-\nu-\varphi\big)-b(1)-p_i^6\big(b(\chi)-b(1)\big),
+\]
+where $b$ is as in Lemma~\ref{sg:lognum}(a) with $S=S_w+\varphi$ and
+$V'=(s+\varphi)^2$, $s$ being $\sqrt{V_w}$ rounded up to a multiple of $10^{-6}$,
+and the hypotheses of Lemma~\ref{sg:median-induction} on local log
+numerators hold.
+\end{lemma}
+
+\begin{proof}
+Property (i) of Lemma~\ref{sg:rows-fp} holds as before, and (R1)--(R5)
+follow from it, from Lemmas~\ref{sg:nominal}, \ref{sg:envelope}
+and~\ref{sg:median-induction}, and from \eqref{sg:floor}, exactly as for
+$\mathsf S_4$ in the proof of Lemma~\ref{sg:rows-fp}. By
+Lemma~\ref{sg:moment}(b) and the triangle inequality in $L^2$, $V'$ bounds the
+second moment of $G(\hat f')-\varphi\mathbf 1\{m>0\}$ for every slot law and
+profile. Fix a probe with $d^*>t$ in case (P), let $Z'$ be as in the proof of
+Lemma~\ref{sg:rows-fp}(iii) and $z=\min(\mu(Z'),h_i)\le1/4$. As there, the
+slots of $Z'$ have positive feedback and occupy an initial interval of active
+slots in the layout at the test price. By \eqref{sg:lp-shape}, $P_w>0$ on
+$[0,z]$, and Lemma~\ref{sg:lognum}(a) gives the local bound with
+$\int|P_w|\le1+\nu$. On probes with $d^*\le t$ every active slot has positive
+feedback as before, and Lemma~\ref{sg:lognum}(c) with \eqref{sg:lp-prefix}
+gives nonnegative true gains, also when no slot is active. The function
+$l^{\rm med}_i$ is concave on $[0,h_i]\subseteq[0,1/4]$. The certificate checks
+$\eta\chi S<1$, \eqref{sg:credit} at its test values and \eqref{sg:floor};
+see Appendix~\ref{as:certificates}.
+\end{proof}
+
+\subsection{Comparison with nine draws}\label{sg:sec-nine}
+
+The signed market of the linear-programming row is not monotone, and
+Lemma~\ref{pc:lp-signed} prices it through temporary winner markets on nine
+slots. The next lemma is the comparison that makes this possible. For a slot
+law $\mu$, a test price, a threshold $t$ and a feedback $f$, the \emph{nine-draw
+winner payoff} is the expectation, over nine independent draws from $\mu$, of
+$f_s$ for the slot $s$ that comes first in the layout order among the drawn
+active slots, and of $0$ if no drawn slot is active.
+
+\begin{lemma}[Active prefix]\label{sg:active-prefix}
+Let $w,\varphi,c_9$ satisfy \eqref{sg:lp-approx}. For every true local reference
+$\sigma$ of the row with mass parameter $M$, every test price and every
+feedback $f\in[-1,1]^N$,
+\[
+ \frac1M\int g_e(y;f)\,d\sigma(e)\le c_9\cdot\big(\text{nine-draw winner payoff}\big).
+\]
+\end{lemma}
+
+\begin{proof}
+Let $a,\hat f$ be the layout. The least of nine independent uniform points has
+density $9(1-z)^8$, and the first drawn active slot is the slot containing the
+least point when that point lies in $(0,a]$. Hence the nine-draw payoff is
+$\int_0^a9(1-z)^8\hat f(z)\,dz$. By \eqref{sg:mean-gain} the left side minus $c_9$
+times this payoff equals
+\[
+ \int_0^a\big(P_w(z)-9c_9(1-z)^8\big)\hat f(z)\,dz-\varphi\big(1-(1-a)^6\big),
+\]
+which is nonpositive by $|\hat f|\le1$ and \eqref{sg:lp-approx}.
+\end{proof}
+
+The bound holds for every test price and every feedback, and the rate has
+canceled. In particular it holds with the feedback replaced by any vector of
+$[-1,1]^N$, which is how Lemma~\ref{pc:lp-signed} uses it.

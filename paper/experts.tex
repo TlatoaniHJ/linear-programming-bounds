@@ -1,0 +1,814 @@
+% Section: Experts with independent comparisons.
+% Label prefix: ex:
+\providecommand{\exshift}{\vartheta}
+\providecommand{\desc}{\mathfrak d}
+\providecommand{\Zr}{Z_R}
+
+\section{Experts with independent comparisons}\label{ex:sec}
+
+An explicit expert for every integer guess would make the market
+exponentially large in the demand bit length. Section~\ref{sec:common}
+therefore describes an expert by an ordered tuple of slots, a threshold
+description, and $q$ integer relative guesses. All comparisons among
+the utilities of its options are then differences of two guesses or
+comparisons of one guess with zero. A record of past comparisons
+partitions the guess box into the cells of an arrangement of difference
+hyperplanes, and both the weights and every summary of them must follow
+these cells.
+
+In this section an expert guesses each pairwise comparison separately.
+With $q$ tuple positions and the outside option there are
+$\binom{q+1}{2}$ independent integer guesses, and they need not be
+differences of $q$ numbers. The true experts of the analysis remain in
+the pool, because the comparisons of a true descriptor are differences
+of demands. The change has two consequences. First, every comparison
+now involves a single guess coordinate. A recorded comparison cuts one
+axis, the weights are constant on products of one-dimensional gaps, and
+a simple product measure dominates them. This lets us restart the
+pricing weights after every polylogarithmic number of updates, which is
+the source of the small history costs (Theorems~\ref{hs:fp-cost} and~\ref{hs:lp-cost}). Second,
+an expert with nonadditive guesses can prefer its options cyclically,
+so the market is no longer the minimization of a convex function of the
+price. We pay an expert the feedback of its Condorcet winner at a
+slightly shifted test price, and $-1$ if there is none. A grid price
+posted after the test price retains every comparison that a true expert
+could win, so a true expert is paid at least the least feedback among
+its maximizing options at the posted price. This is the inequality
+required by the progress analysis.
+
+The section provides the following interfaces. Definitions~\ref{ex:descriptor},
+\ref{ex:true} and~\ref{ex:winner-gain} fix the experts and the gain,
+and~\eqref{ex:contract} is the market contract. Lemma~\ref{ex:posting}
+constructs the posted price and Lemma~\ref{ex:true-gain} bounds the gain
+of a true expert. Lemma~\ref{ex:wealth} controls total weight under the
+updates and affine returns, and Lemma~\ref{ex:restart} justifies pricing
+a short block on a public entry measure in place of the actual weights.
+Both applications use these statements. Costs are stated in bit work on
+a finite-word random-access machine for fixed points and in the
+sequential exact-scalar model for linear programming, as in
+Section~\ref{sec:results}.
+
+\subsection{Descriptors and comparison guesses}
+
+We keep the notation of Section~\ref{sec:common}. For a slot
+$s=(i,\sigma)$ write $\mathbf e_s:=\sigma\mathbf e_i$, so that
+$y_s=\mathbf e_s^\top y$ for a price $y$ and $f_s=\mathbf e_s^\top f$
+for a feedback vector $f\in[-1,1]^N$. The outside option is denoted
+$\bot$, with $\mathbf e_\bot:=0$; its utility and its feedback are both
+zero. Every depth of the recursion at which prices are posted activates
+its own class of experts. A class is shared by all calls at its depth,
+in all root trials, and the schedule fixes its arity $q$. Write
+$\Zr:=[-4R,4R]\cap\Z$ for the range of a single guess. This range is twice
+the range $[-2R,2R]$ of the relative guesses of Section~\ref{sec:common},
+because a guess of a true expert is the difference of two relative
+guesses (Definition~\ref{ex:true}).
+
+\begin{definition}[Descriptors, experts, comparison matrix]
+\label{ex:descriptor}
+A \emph{descriptor} $\desc$ of arity $q$ at activation depth $k$
+consists of an ordered tuple $(s_1,\ldots,s_q)$ of slots, repetitions
+allowed, and a threshold description. The threshold description is
+either \emph{zero} or a \emph{pivot} $(\hat s,\ell)$, consisting of a
+slot $\hat s$ and an ordinary depth $\ell<k$, called the birth depth.
+Put $s_0:=\bot$. At a probe of the class, the \emph{historical price}
+of $\desc$ is $h:=0$ for a zero threshold and $h:=Y^{(\ell)}_{\hat s}$
+for a pivot, where $Y^{(\ell)}$ is the price posted at depth $\ell$ on
+the current path. An \emph{expert} is a pair $e=(\desc,z)$, where
+$z=(z_{ij})_{0\le j<i\le q}$ has every coordinate in $\Zr$. Its
+\emph{comparison matrix} is the skew-symmetric matrix with entries
+\[
+ A_{ij}:=z_{ij}+\mathbf 1_{\{j=0\}}\,h\quad(i>j),\qquad
+ A_{ji}:=-A_{ij},\qquad A_{ii}:=0 .
+\]
+At a price $y$ its comparisons are
+\[
+ A_{ij}(y):=A_{ij}-(\mathbf e_{s_i}-\mathbf e_{s_j})^\top y,
+ \qquad 0\le i,j\le q .
+\]
+\end{definition}
+
+The pair $\{i,j\}$ with $i>j$ is an \emph{axis} of the descriptor, and
+$z_{ij}$ is the guess on that axis. A positive entry $A_{ij}(y)$ means
+that option $i$ is preferred to option $j$ at price $y$. The matrix
+$A(y)$ is again skew-symmetric. To see how this extends the
+representation of Section~\ref{sec:common}, call an expert
+\emph{additive} if there are integers $z_1,\ldots,z_q$ with
+$z_{ij}=z_i-z_j$ for all $i>j$, where $z_0:=0$. For an additive expert
+put $u_0(y):=0$ and $u_i(y):=z_i+h-y_{s_i}$ for $i\ge1$. Then
+$A_{ij}(y)=u_i(y)-u_j(y)$ for all $i,j$: for $i,j\ge1$ the historical
+price cancels, and for $j=0$ the entry is $z_i+h-y_{s_i}$. Thus an
+additive expert is an expert with $q$ relative guesses and utilities
+$u_i$, as before. A general expert need not be additive, and its
+preferences can be cyclic.
+
+For a fixed activation depth there are $(2N)^q(1+2ND)$ descriptors,
+where $D=O(\log(N+2))$ bounds the number of depths. This is
+$\softO(N^{q+1})$; the factor beyond the tuple count chooses the pivot
+slot, and the birth depth contributes a logarithmic factor. A class
+therefore has at most $\softO(N^{q+1})(8R+1)^{\binom{q+1}2}$ experts.
+The logarithm of this count is $O(q^2\log(R+1)+q\log(N+2))$, which is
+$O(L_d)$ for fixed points, where the demand bound $R$
+of~\eqref{eq:fp-scale} has $\log_2R=b+k+5\le L_d+3$, and
+$\softO(N^4)$ for linear programming.
+Replacing $q$ relative guesses by $\binom{q+1}2$ independent ones thus
+changes the logarithm of the expert count by a constant factor only.
+Some classes of signed type (Definition~\ref{sg:rule}) contain a fixed
+number of labelled copies of every expert. We regard the label as part
+of the descriptor; all statements below apply unchanged.
+
+The analysis compares the algorithm with one expert per descriptor,
+chosen from the hidden demands.
+
+\begin{definition}[True experts]\label{ex:true}
+Fix a hypothesis with slot set $S$ and demands $a_s\in[-R,R]$ for
+$s\in S$, as in Section~\ref{sec:common}. A descriptor is
+\emph{supported} by the hypothesis when its tuple slots, and its pivot
+slot if any, belong to $S$. The \emph{true expert} of a supported
+descriptor has the guesses
+\[
+ z_{ij}:=z_i-z_j\quad(0\le j<i\le q),\qquad
+ z_0:=0,\qquad
+ z_i:=\begin{cases}a_{s_i},&\text{zero threshold},\\
+                   a_{s_i}-a_{\hat s},&\text{pivot }(\hat s,\ell).
+      \end{cases}
+\]
+Its \emph{threshold} at a probe is $t:=0$ for a zero threshold and
+$t:=a_{\hat s}-h=d_{\hat s}(Y^{(\ell)})$ for a pivot. Its
+\emph{utilities} at a price $y$ are $u_0(y):=0$ and
+$u_i(y):=d_{s_i}(y)-t$ for $1\le i\le q$.
+\end{definition}
+
+The guesses of a true expert lie in $\Zr$, because $|z_i|\le2R$. They
+depend only on the demands and on the descriptor, not on the historical
+price $h$. The same expert is therefore true at every probe of its
+class, although $h$ and the threshold $t$ change with the current path.
+This is what allows its weight to accumulate across probes in different
+calls. A true expert is additive, and its utilities are those of the
+preceding paragraph, since $z_i+h-y_{s_i}=a_{s_i}-y_{s_i}-t$ in both
+cases. Hence
+\begin{equation}\label{ex:true-utilities}
+ A_{ij}(y)=u_i(y)-u_j(y)\qquad\text{for every price }y
+ \text{ and all }0\le i,j\le q .
+\end{equation}
+The remaining experts, additive or not, require no reference mass in
+the analysis. They only enlarge the logarithm of the expert count by
+the constant factor noted above.
+
+\subsection{The winner rule and the market contract}
+
+The gain of an expert must be defined for every expert, it must be
+cheap to price, and it must be large on true experts. Since a general
+expert may have no best option, we use pairwise majorities. Each pair
+is oriented at the test price shifted by a small multiple of the
+feedback. The shift lowers the utility of an option in proportion to
+its feedback, so among options tied at the test price the one of least
+feedback wins. This reproduces the least-payoff rule
+of~\eqref{eq:market-interface} through comparisons at a single price,
+and these comparisons differ from those at the test price by a small
+amount only. Fix a positive integer $k_0$. All posted prices lie in
+$(2k_0)^{-1}\Z^N$, and hence all historical prices lie in
+$(2k_0)^{-1}\Z$. For fixed
+points $k_0=1$; for linear programming $k_0$ is the fixed grid
+denominator of Section~\ref{lp:section}. The shift is
+\[
+ \exshift:=\frac{1}{16Nk_0}.
+\]
+Any positive value below $1/(8Nk_0)$ would serve in the cycle estimate
+in the proof of Lemma~\ref{ex:posting}; we fix this one.
+
+\begin{definition}[Winner rule]\label{ex:winner-gain}
+Let $e$ be an expert, $y\in\Q^N$ a test price and $f\in[-1,1]^N$ a
+feedback vector. For distinct options $i,j$, option $i$ \emph{beats}
+$j$ if $A_{ij}(y+\exshift f)>0$, or if $A_{ij}(y+\exshift f)=0$ and
+$i<j$. A \emph{winner} is an option that beats every other option. The
+\emph{winner payoff} is
+\begin{equation}\label{ex:winner-payoff}
+ G_e(y,f):=-1+\sum_{i=0}^q\bigl(1+f_{s_i}\bigr)
+              \prod_{j\ne i}\mathbf 1_{\{i\text{ beats }j\}} .
+\end{equation}
+A \emph{gain rule of winner type} assigns to every expert $e$ of the
+class and every pair $(y,f)$ a gain $g_e(y,f)\in[-1,1]$ such that
+$g_e(y,f)\ge G_e(y,f)$ whenever $e$ is additive. The \emph{basic}
+winner rule is $g_e=G_e$.
+\end{definition}
+
+By skew symmetry, for distinct $i,j$ exactly one of ``$i$ beats $j$''
+and ``$j$ beats $i$'' holds. Hence there is at most one winner, and
+\eqref{ex:winner-payoff} equals $f_{s_i}$ if $i$ is the winner and $-1$
+if there is none. Both values lie in $[-1,1]$. The sum of products in
+\eqref{ex:winner-payoff} expresses the payoff through the events that
+one option beats all others; the sparsification of the pricing
+algorithms uses this form. The fixed-point implementation
+(Lemma~\ref{pc:fp-winner}) uses a gain that exceeds $G_e$ on some
+experts. The definition allows this, since the analysis uses only
+true experts.
+
+For a probe of a class with a winner-type gain, let $\widetilde w$
+denote the nonnegative weights used to choose the test price $y$. The
+market contract is
+\begin{equation}\label{ex:contract}
+ \sum_e\widetilde w_e\,g_e(y,f)\le\varepsilon_*\sum_e\widetilde w_e
+ \qquad\text{for every }f\in[-1,1]^N .
+\end{equation}
+This replaces the least-payoff rule of~\eqref{eq:market-interface} by
+the winner rule and keeps the allowance $\varepsilon_*=10^{-12}$. The
+inequality is required for all $f$ in the cube, not only for sign
+vectors. A probe that receives a list of child prices averages their
+feedback vectors, which produces fractional feedback
+(Lemma~\ref{pr:oriented-lists}); the contract covers it without change.
+The orientation in Definition~\ref{ex:winner-gain} depends on $f$, so
+the gain is a function of the pair $(y,f)$. This is all the contract
+needs: the feedback becomes known only after posting, and the pricing
+algorithm guarantees~\eqref{ex:contract} for every $f$ in advance.
+The weights $\widetilde w$ in~\eqref{ex:contract} are the
+\emph{pricing weights}. They are the actual weights of the class
+except inside the blocks of Section~\ref{ex:blocks-sub}, where they are
+virtual weights started from a public measure.
+
+\subsection{Posting a price}
+
+The test price $y$ is produced by a pricing algorithm and can be an
+arbitrary rational vector. The child is called at a posted price $Y$
+instead. The posted price must lie on the fixed grid, so that
+denominators do not grow across levels. It must also satisfy every
+comparison that a true expert could win at $y+\exshift f$. We do not
+know which experts are true, and $f$ is not known yet, so the
+construction keeps all such comparisons simultaneously, for every
+descriptor and every guess.
+
+Every comparison ``$i$ over $j$'' of an expert at $Y$, that is,
+$A_{ij}(Y)\ge0$, has the form
+\begin{equation}\label{ex:comparison-form}
+ w^\top Y\le\kappa+z,\qquad w=\mathbf e_{s_i}-\mathbf e_{s_j},\quad
+ \kappa\in\{0,h,-h\},\quad z\in\Zr .
+\end{equation}
+Indeed, for $i,j\ge1$ the right side is $\pm z_{ij}$, and $\Zr$ is
+symmetric. For $j=0$ it is $z_{i0}+h$, and for $i=0$ it is
+$-z_{j0}-h\in-h+\Zr$. A pair $(w,\kappa)$ occurring in this way is a
+\emph{direction}. A direction with $\kappa=0$ has $w=\mathbf e_a-\mathbf e_b$
+or $w=\pm\mathbf e_a$ for slots $a,b$, so there are $O(N^2)$ of them. A
+direction with $\kappa\neq0$ is determined by one slot, a sign, and the
+pivot data of the descriptor, so there are $O(N^2D)$ of them. As the guess varies,
+the right sides of one direction run through the translate
+$\kappa+\Zr$.
+
+\begin{lemma}[Posting a grid price]\label{ex:posting}
+Let $y\in\Q^N$ be a test price. Suppose that every historical price at
+the current probe lies in $(2k_0)^{-1}\Z$ and has absolute value at most
+$M_h$. One can compute $Y\in(2k_0)^{-1}\Z^N$, independent of any
+feedback, with the following properties.
+\begin{enumerate}[label=(\roman*)]
+\item For every descriptor of every arity, every guess vector, and all
+distinct options $i,j$: if $A_{ij}(y)\ge-2\exshift$, then
+$A_{ij}(Y)\ge0$. In particular, every comparison that is nonnegative
+at some price $y'$ with $\|y'-y\|_\infty\le\exshift$ is nonnegative at
+$Y$; this applies to $y'=y+\exshift f$ for every $f\in[-1,1]^N$.
+\item $\|Y\|_\infty\le(2N-1)(4R+M_h)$.
+\item In the sequential exact-scalar model the computation uses
+$O(N^2D\log(R+2))+\softO(N^3)$ operations; with $\log R=\softO(N^4)$
+this is $\softO(N^6)$. If $y$, the historical prices and $R$ have
+binary length at most $b_{\rm in}$, the computation uses $\softO(N^3b_{\rm in})$ bit work
+on a finite-word random-access machine; for fixed points, with $N=d$
+and $b_{\rm in}=\softO(L_d)$, this is $\softO(d^3L_d)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For each direction $(w,\kappa)$ let $c(w,\kappa)$ be the least element
+of $\kappa+\Zr$ that is at least $w^\top y-2\exshift$, if such an
+element exists. A comparison with $A_{ij}(y)\ge-2\exshift$ in this
+direction has right side $\kappa+z\ge w^\top y-2\exshift$, so its right
+side is at least $c(w,\kappa)$. It therefore suffices to find a grid
+point $Y$ with $w^\top Y\le c(w,\kappa)$ for every direction for which
+$c(w,\kappa)$ exists. If $w=0$, the two slots coincide and $\kappa=0$;
+then $c(0,0)$ is an integer at least $-2\exshift>-1$, so the constraint
+$0\le c(0,0)$ holds automatically. We discard these directions.
+
+We encode the remaining constraints on a graph whose vertices are the
+$2N$ slots. A vector $Y$ assigns the value $Y_a=\mathbf e_a^\top Y$ to
+slot $a$, so that $Y_{-a}=-Y_a$, where $-a$ denotes the opposite slot.
+Write $c=c(w,\kappa)$. If $w=\mathbf e_a-\mathbf e_b$ with $b\ne\pm a$,
+the constraint $Y_a-Y_b\le c$ gives an arc $b\to a$ of length $c$ and
+its reflection $-a\to-b$ of the same length, which encodes the same
+constraint. If $w=2\mathbf e_a$, the two slots are opposite, and the
+constraint $Y_a-Y_{-a}\le c$ gives an arc $-a\to a$ of length $c$. If
+$w=\mathbf e_a$ or $w=-\mathbf e_a$, write the unary constraint on the
+signed slot $a'$ with $w=\mathbf e_{a'}$ as $Y_{a'}-Y_{-a'}\le 2c$, an
+arc $-a'\to a'$ of length $2c$. A vector $Y$ satisfies all constraints
+exactly when every arc $b\to a$ of length $l$ has $Y_a-Y_b\le l$.
+
+All arc lengths lie in $k_0^{-1}\Z$. Lengths from directions with
+$\kappa=0$ are integers. A historical price enters only unary
+constraints, whose lengths $2(\kappa+z)$ lie in $k_0^{-1}\Z$ because
+$\kappa\in(2k_0)^{-1}\Z$. Next, the test price nearly satisfies every
+arc. Using the values $y_a=\mathbf e_a^\top y$, the reduced length
+$l-(y_a-y_b)$ of an arc is at least $-2\exshift$ for the first two kinds
+and at least $-4\exshift$ for unary arcs, by the choice of $c$. Along a
+cycle the values $y_a$ telescope, so the length of a cycle is the sum of
+its reduced lengths. A simple cycle has at most $2N$ arcs, so its length
+is at least $-8N\exshift=-1/(2k_0)$. Since the length lies in
+$k_0^{-1}\Z$, it is nonnegative. Thus there is no negative cycle.
+
+Add a source vertex with an arc of length zero to every slot, and let
+$\pi(a)$ be the shortest distance from the source to $a$. It is
+attained by a simple path, so $\pi(a)\in k_0^{-1}\Z$, and every arc
+$b\to a$ of length $l$ satisfies $\pi(a)\le\pi(b)+l$. Define
+\[
+ Y_i:=\tfrac12\bigl(\pi(i,+)-\pi(i,-)\bigr),\qquad 1\le i\le N.
+\]
+Then $Y_a=\tfrac12(\pi(a)-\pi(-a))$ for every slot $a$, including
+negative ones. For a pair of reflected arcs of length $l$,
+\[
+ Y_a-Y_b=\tfrac12\bigl(\pi(a)-\pi(b)\bigr)
+        +\tfrac12\bigl(\pi(-b)-\pi(-a)\bigr)\le l ,
+\]
+since both differences are bounded by $l$. For an arc $-a\to a$ of
+length $l$, $Y_a-Y_{-a}=\pi(a)-\pi(-a)\le l$. Hence $Y$ satisfies all
+constraints, and $Y\in(2k_0)^{-1}\Z^N$. This proves (i). The second
+assertion of (i) follows because
+$|(\mathbf e_{s_i}-\mathbf e_{s_j})^\top(y'-y)|\le2\|y'-y\|_\infty$,
+so a comparison that is nonnegative at $y'$ is at least $-2\exshift$
+at $y$.
+
+For (ii), every retained right side lies in $\kappa+\Zr$, so every arc
+length has absolute value at most $2(4R+M_h)$. A shortest path uses the
+source arc and at most $2N-1$ further arcs, and $\pi\le0$ because of
+the source arcs. Hence $-(2N-1)\cdot2(4R+M_h)\le\pi(a)\le0$, and
+$|Y_i|\le(2N-1)(4R+M_h)$.
+
+For (iii), consider one direction and the scalar
+$x=w^\top y-2\exshift-\kappa$. Two comparisons decide whether
+$x\le-4R$, in which case $c=\kappa-4R$, or $x>4R$, in which case the
+direction is discarded. Otherwise $\lceil x\rceil$ is found by binary
+search over the integers of $[-4R,4R]$, using the powers of two up to
+$8R$, which are built once by doubling and read in decreasing order.
+This takes $O(\log(R+2))$ comparisons and additions per direction. Keep
+the least length for each ordered pair of vertices; this leaves $O(N^2)$
+arcs. Shortest distances are then obtained by $2N$ rounds of relaxation
+starting from $\pi\equiv0$. In the sequential model one round sorts the
+arcs by tail, joins them with the current distances, and sorts the
+candidates by head, using $\softO(N^2)$ operations with short indices.
+This gives the first bound. In the bit model, the ceilings cost
+$\softO(b_{\rm in})$ each, by one division of $b_{\rm in}$-bit integers. The distances lie
+in $k_0^{-1}\Z$ and have absolute value $O(N(R+M_h))$, so every
+relaxation operates on numbers of $O(b_{\rm in}+\log N)$ bits. The $2N$ rounds
+over $O(N^2)$ arcs cost $\softO(N^3b_{\rm in})$.
+\end{proof}
+
+Lemma~\ref{ex:posting} keeps all prices short across the recursion,
+provided every posted price is obtained from it or is zero.
+Write $M_j$ for the largest absolute coordinate of a price posted at
+depth at most $j$. The historical prices at depth $j+1$ were posted at
+smaller depths, so (ii) gives $M_{j+1}\le2N(4R+M_j)$, and induction gives
+$M_j\le(2N+1)^{j+1}\,4R$. Every price returned by a call is a
+coordinatewise selection among posted prices, since medians, weighted
+medians and quantiles select one of their arguments. Over $D=O(\log(N+2))$
+depths all prices therefore have binary length
+$O(\log(R+2)+\log^2(N+2))$. This is $\softO(L_d)$ for fixed points
+and $\softO(N^4)$ for linear programming.
+
+\begin{lemma}[Gain of a true expert]\label{ex:true-gain}
+Fix a hypothesis and a descriptor supported by it, with true expert $e$,
+threshold $t$ and utilities $u_0,\ldots,u_q$. Let $y\in\Q^N$, let $Y$
+satisfy Lemma~\ref{ex:posting}(i) for $y$, and let $f\in[-1,1]^N$.
+\begin{enumerate}[label=(\alph*)]
+\item The expert has a winner at $y+\exshift f$, namely the option of
+largest utility $u_i(y+\exshift f)$, with ties broken toward the smaller
+index.
+\item This winner maximizes $u_i(Y)$ over $0\le i\le q$.
+\item Consequently
+\[
+ G_e(y,f)\ \ge\ \min\Bigl\{f_{s_i}:\ 0\le i\le q,\
+                 u_i(Y)=\max_{0\le j\le q}u_j(Y)\Bigr\},
+ \qquad f_{s_0}=f_\bot=0,
+\]
+and every gain rule of winner type satisfies the same lower bound at
+$e$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+By~\eqref{ex:true-utilities}, $A_{ij}(y+\exshift f)>0$ exactly when
+$u_i(y+\exshift f)>u_j(y+\exshift f)$, and the tie rule breaks equal
+utilities toward the smaller index. The beating relation is therefore
+the strict total order by decreasing utility at $y+\exshift f$ and then
+by increasing index. Its first element beats every other option, which
+proves (a). Let $i$ be this winner. For every $j\ne i$ the comparison
+$A_{ij}$ is nonnegative at $y+\exshift f$, which lies within
+$\exshift$ of $y$ in maximum norm. By Lemma~\ref{ex:posting}(i),
+$A_{ij}(Y)\ge0$, that is, $u_i(Y)\ge u_j(Y)$ by~\eqref{ex:true-utilities}.
+This proves (b). Then $G_e(y,f)=f_{s_i}$ with $i$ a maximizer at $Y$,
+which gives the inequality in (c). A true expert is additive, so a gain
+rule of winner type is at least $G_e$ there.
+\end{proof}
+
+In terms of surpluses, $\max_ju_j(Y)=\max\{0,\max_id_{s_i}(Y)-t\}$. If
+some tuple slot has surplus above $t$ at $Y$, Lemma~\ref{ex:true-gain}
+bounds the gain below by the least feedback over the tuple slots of
+largest surplus. If every tuple slot has surplus below $t$, the outside
+option is the only maximizer and the gain is nonnegative. Together with
+Lemma~\ref{lem:common-feedback}, these are the lower bounds used in
+the progress analysis (Theorem~\ref{pr:schedule}). Lemma~\ref{ex:true-gain} holds for every test
+price, however it was chosen. In particular it does not depend on which
+weights were used to price the market.
+
+\subsection{Total weight under updates and affine returns}
+
+We next describe how the weights of one class evolve, and show that
+pricing controls their total. The recursion is traversed in depth-first
+order. Fix a class activated at depth $k$, and let $p$ denote its
+current weight vector, which is nonnegative. Its weights change only at
+the following two kinds of events. In this subsection a letter $s$ with
+a call as subscript denotes an exit fraction, not a slot.
+
+\begin{enumerate}[label=(\Alph*)]
+\item A \emph{local step} at a probe of a call at depth $k$ multiplies
+$p$ coordinatewise by a nonnegative factor vector $\varphi$. Local steps
+are gain updates and, for signed types, the corrections allowed by
+Definition~\ref{sg:signed-contract}.
+\item At the exit of a call $u$ at depth at most $k$, let $p$ be the
+weights at entry to $u$ and $p\cdot P_u$ the weights just before the
+exit. The exit sets the weights to $p\cdot(1-s_u+s_uP_u)$, with a
+fraction $s_u\in[0,1]$ common to the class.
+\end{enumerate}
+
+\noindent
+Here and below, products of vectors are coordinatewise. For a call at
+depth $k$, $P_u$ is the product of the local factors applied in $u$.
+For a call above depth $k$, $P_u$ is the product of the returns
+$1-s_c+s_cP_c$ of its children $c$, in order, since each child starts
+with the weights left by its predecessors. The class is idle while a
+call at depth $k$ descends to its child. Consecutive runs of the
+recursion are joined by two further kinds of calls, boundary markets
+and repetition frames, which make no local steps for lower classes and
+only combine the returns of their children (Section~\ref{pr:join}).
+They are calls in this sense; for example, a return $(1+P)/2$ has $s_u=1/2$. An omitted
+return has $s_u=0$.
+
+A local step with factor $\varphi$ applied to weights $p$ is
+\emph{priced on $p$} if $\sum_e p_e\varphi_e\le\sum_e p_e$. The same
+factor applied to a different vector need not satisfy this inequality.
+
+\begin{lemma}[Total weight]\label{ex:wealth}
+\begin{enumerate}[label=(\alph*)]
+\item Let $\eta>0$, let the gains satisfy $|g_e|\le g_{\max}$ with
+$\eta g_{\max}<1$, and suppose~\eqref{ex:contract} holds for the
+weights $p$ and the realized feedback, with $\widetilde w=p$, or that
+the corresponding mean-gain inequality of a signed type holds (then with
+$\varepsilon_*$ replaced by the allowance $\varepsilon_{\rm sg}$ of
+Definition~\ref{sg:signed-contract}). Then the
+update $\varphi_e=(1+\eta g_e)/(1+\eta\varepsilon_*)$ is positive and
+priced on $p$. A correction $\varphi_e=(1-\alpha V_e)/(1-\alpha\gamma)$
+with $\alpha|V_e|<1$, $0\le\alpha\gamma<1$ and
+$\sum_ep_eV_e\ge\gamma\sum_ep_e$ is positive and priced on $p$. More
+generally, every nonnegative factor whose mean under the normalized
+weights $p$ is at most one is priced on $p$.
+\item Let $u$ be a call at depth at most $k$, entered with weights $p$.
+Suppose every local step inside $u$ is priced on the weights it
+multiplies. Then at every moment between entry and exit the total
+weight is at most $\sum_ep_e$, and
+$\sum_ep_e(1-s_u+s_uP_u(e))\le\sum_ep_e$.
+\item If this holds for every call, the total weight of the class never
+exceeds its total at the start of the execution, including across root
+trials.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (a), positivity follows from $\eta|g_e|<1$ and $\alpha|V_e|<1$. By
+the contract,
+\[
+ \sum_ep_e\frac{1+\eta g_e}{1+\eta\varepsilon_*}
+ =\frac{\sum_ep_e+\eta\sum_ep_eg_e}{1+\eta\varepsilon_*}
+ \le\frac{(1+\eta\varepsilon_*)\sum_ep_e}{1+\eta\varepsilon_*}
+ =\sum_ep_e ,
+\]
+and similarly
+$\sum_ep_e(1-\alpha V_e)\le(1-\alpha\gamma)\sum_ep_e$. The general
+statement is the definition.
+
+For (b) we use induction on $k$ minus the depth of $u$. If $u$ has
+depth $k$, its weights change inside $u$ only by local steps, each of
+which does not increase the total. Hence the total stays at most
+$\sum_ep_e$, and in particular $\sum_ep_eP_u(e)\le\sum_ep_e$. If $u$ has
+smaller depth, its weights change inside $u$ only inside and at the
+exits of its children. The first child is entered with $p$; by
+induction the total stays at most $\sum_ep_e$ inside it and after its
+exit. The next child is entered with weights of total at most
+$\sum_ep_e$, and so on. Thus the total stays at most $\sum_ep_e$
+throughout, and again $\sum_ep_eP_u(e)\le\sum_ep_e$. In both cases the
+exit gives
+\[
+ \sum_ep_e\bigl(1-s_u+s_uP_u(e)\bigr)
+ =(1-s_u)\sum_ep_e+s_u\sum_ep_eP_u(e)\le\sum_ep_e ,
+\]
+since $0\le s_u\le1$. Part (c) applies (b) to the consecutive root
+trials.
+\end{proof}
+
+Lemma~\ref{ex:wealth}(b) concerns the weights that set the prices. If
+prices are chosen on some other vector, the same realized factors
+applied to the actual weights carry no such guarantee. This is the
+situation inside the blocks of the next subsection, and
+Lemma~\ref{ex:restart} handles it by a separate argument. The lower
+bounds $\varphi_e\ge(1-\eta g_{\max})/(1+\eta\varepsilon_*)$ and
+$1-s_u+s_uP_u\ge1-s_u$ give the floors used in the progress analysis.
+
+\subsection{Records, entry measures and short-block restarts}
+\label{ex:blocks-sub}
+
+The pricing algorithms need the current weights of all experts of a
+class, and these weights depend on the entire history of the class.
+With independent comparisons, every recorded comparison cuts a single
+axis. At the beginning of a short block we therefore replace the actual
+weights, for pricing purposes only, by a public product measure that
+dominates them after normalization. Pricing then needs only the records
+made inside the block, together with one-dimensional data about the old
+cuts. At the end of the block the actual weights receive a discounted
+return, which keeps their total from growing. The cost is one logarithm
+of the polynomial mass of the entry measure per block.
+
+\begin{definition}[Cuts, gaps and determined functions]\label{ex:cuts}
+A \emph{cut} on an axis is an integer $c$ with $-4R\le c\le4R-1$; it
+separates $c$ from $c+1$. Let $C$ be a finite multiset of cuts on one
+axis. Listing $C$ together with the walls $-4R-1$ and $4R$ in
+nondecreasing order as $c_0\le c_1\le\cdots\le c_{m+1}$, the
+\emph{gaps} of $C$ are the sets $\{c_{l-1}+1,\ldots,c_l\}$ for
+$1\le l\le m+1$. A gap is empty when $c_{l-1}=c_l$; the nonempty gaps
+partition $\Zr$. A \emph{cut family} $\mathcal K$ assigns a finite
+multiset $\mathcal K_{\desc,ij}$ of cuts to every descriptor $\desc$ of
+the class and every axis $\{i,j\}$. A function $F$ on the experts of
+the class is \emph{determined by} $\mathcal K$ if $F(\desc,z)=F(\desc,z')$
+whenever, for every axis, $z_{ij}$ and $z'_{ij}$ lie in the same gap of
+$\mathcal K_{\desc,ij}$.
+\end{definition}
+
+\begin{lemma}[Keys and closure]\label{ex:keys}
+\begin{enumerate}[label=(\alph*)]
+\item For a real number $\kappa$, the sign of $z-\kappa$ for
+$z\in\Zr$ is determined by the cuts $\lceil\kappa\rceil-1$ and
+$\lfloor\kappa\rfloor$, keeping those that are cuts.
+\item At fixed $(y,f)$, the winner payoff $G_e(y,f)$ is determined by
+the family with the two cuts of (a) on every axis $\{i,j\}$ of every
+descriptor, for the key
+$\kappa_{ij}=(\mathbf e_{s_i}-\mathbf e_{s_j})^\top(y+\exshift f)
+-\mathbf 1_{\{j=0\}}h$.
+\item If $F_1$ and $F_2$ are determined by $\mathcal K_1$ and
+$\mathcal K_2$, then $F_1F_2$ and $a+bF_1$, for constants $a,b$, are
+determined by the union $\mathcal K_1\cup\mathcal K_2$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For an integer $z$, $z<\kappa$ holds exactly when
+$z\le\lceil\kappa\rceil-1$, and $z>\kappa$ exactly when
+$z\ge\lfloor\kappa\rfloor+1$. Thus the three possible signs correspond
+to the three gaps of the two cuts, the middle one being $\{\kappa\}$ if
+$\kappa$ is an integer and empty otherwise. A cut outside
+$[-4R,4R-1]$ does not split $\Zr$ and can be dropped. This proves (a).
+For (b), $A_{ij}(y+\exshift f)=z_{ij}-\kappa_{ij}$ for $i>j$, and the
+entries with $i<j$ are their negatives. The beating relation, and hence
+the winner payoff, depends only on the signs of these entries. Part (c)
+holds because two guess vectors in the same gaps of the union are in the
+same gaps of each family.
+\end{proof}
+
+We require every local factor of the algorithm to be determined by a
+bounded number of cuts per axis. For the basic winner rule this is
+Lemma~\ref{ex:keys}(b) with Lemma~\ref{ex:keys}(c). The gains of the
+fixed-point winner implementation and of the signed types, and the
+corrections, depend on comparison signs at a bounded number of prices
+and on interval labels with a bounded number of endpoints per axis
+(Lemmas~\ref{pc:fp-winner}, \ref{pc:fp-signed} and~\ref{pc:lp-signed});
+Lemma~\ref{ex:keys} applies to each. The algorithm keeps, for every completed local step, a
+\emph{record}: a cut family and a description of the factor as a
+function determined by it.
+
+\begin{definition}[Actual weights]\label{ex:actual}
+The initial weights of a class are determined by a fixed \emph{static}
+cut family; for unit initial weights this family is empty. A
+\emph{start} of the class is the beginning of the execution or a moment
+at which the history rules reset its weights to the initial weights,
+such as the first parent that omits the class in the linear-programming
+schedule. The
+\emph{actual weight} of an expert at a moment of the execution is the
+value obtained from its initial weight by applying, in execution order,
+the factors of the records as they are currently stored, the affine
+exits, and the discounts of Lemma~\ref{ex:restart}. The history
+procedures (Lemma~\ref{hs:widening}) may replace a completed record by a
+coarser one (widening). A replacement factor is pointwise at most the
+factor it replaces and is determined by the cuts of the new record. By
+definition, the actual weights are always computed from the records as
+they stand.
+\end{definition}
+
+By Lemma~\ref{ex:keys}(c) and induction over the events, the actual
+weights at any moment are determined by the union of the static family
+and the cut families of all records stored at that moment. Exits and
+discounts use coefficients common to the class, so they do not add
+cuts. This is what makes widening compatible with restarts: Lemma~\ref{ex:restart} uses only that the actual weights
+are determined by the stored cuts.
+
+\begin{definition}[Entry measure]\label{ex:entry}
+Let $\mathcal K$ be a cut family. On one axis, with cuts and walls
+$c_0\le\cdots\le c_{m+1}$ as in Definition~\ref{ex:cuts}, let
+$\psi_{\desc,ij}$ give mass $1/(c_l-c_{l-1})$ to every point of each
+nonempty gap $\{c_{l-1}+1,\ldots,c_l\}$, and a unit atom at $c_l$ for
+each empty gap. The \emph{entry measure} of $\mathcal K$ is
+\[
+ \psi_{\mathcal K}(\desc,z):=\prod_{0\le j<i\le q}\psi_{\desc,ij}(z_{ij}).
+\]
+\end{definition}
+
+Every gap, empty or not, receives unit mass, so $\psi_{\desc,ij}$ has
+total mass $|\mathcal K_{\desc,ij}|+1$, counting multiplicity, and
+\begin{equation}\label{ex:entry-mass}
+ \psi_{\mathcal K}(\text{all experts})
+ =\sum_{\desc}\ \prod_{0\le j<i\le q}\bigl(|\mathcal K_{\desc,ij}|+1\bigr).
+\end{equation}
+The atoms at repeated cuts are not needed for the domination below.
+They make the cumulative mass through the $l$th gap of an axis equal to
+$l$, which the history procedures use for indexing.
+
+\begin{lemma}[Domination]\label{ex:domination}
+Let $w\ge0$ be a function on the experts of a class, determined by a
+cut family $\mathcal K$, with total $W$. Then
+$w(\desc,z)\le W\,\psi_{\mathcal K}(\desc,z)$ for every expert.
+\end{lemma}
+
+\begin{proof}
+Fix an expert $(\desc,z)$ and let $F$ be the set of guess vectors $z'$
+such that $z'_{ij}$ lies in the gap of $\mathcal K_{\desc,ij}$ that
+contains $z_{ij}$, for every axis. This set is a product of nonempty
+gaps, and $w(\desc,\cdot)$ is constant on it. Hence
+$|F|\,w(\desc,z)\le W$. On the other hand,
+$\psi_{\mathcal K}(\desc,z)\ge\prod_{i>j}1/|\text{gap of }z_{ij}|=1/|F|$.
+\end{proof}
+
+We now define where restarts take place. The shape of the recursion
+tree is fixed by the schedule and does not depend on the execution.
+For a class activated at depth $k$ and a depth $j\le k$, let $l_j$ be
+the number of probes of the class inside one call at depth $j$ within
+one root trial. A probe counts once, regardless of its corrections. Let
+$r_{\max}\ge2$ bound the number of children of every call, including
+the boundary and repetition frames, and the number of probes of every
+call.
+
+\begin{definition}[Blocks]\label{ex:blocks}
+Fix an integer $L_{\rm b}>r_{\max}$.
+\begin{enumerate}[label=(\Roman*)]
+\item If $l_0\ge L_{\rm b}$, let $\lambda$ be the largest depth $j\le k$
+with $l_j\ge L_{\rm b}$. The \emph{blocks} of the class are the calls at
+depth $\lambda$, in all root trials.
+\item If $l_0<L_{\rm b}$, the blocks are the groups of $L_{\rm b}$
+consecutive root trials, the last group possibly shorter.
+\end{enumerate}
+\end{definition}
+
+The blocks partition the probes of the class. In case (I) we have
+$l_k\le r_{\max}<L_{\rm b}$, hence $\lambda<k$ and $l_{\lambda+1}<L_{\rm b}$.
+A block then contains between $L_{\rm b}$ and $r_{\max}L_{\rm b}$
+probes. Since $l_\lambda\le r_{\max}^{\,k-\lambda+1}$, the block lies
+at least $\log L_{\rm b}/\log r_{\max}-1$ edges above the activation
+depth. In case (II) a block contains fewer than $L_{\rm b}^2$ probes.
+With $L_{\rm b}$ a fixed power of $\log(d+L_d+2)$ for fixed points
+and of $\log(N+2)$ for linear programming, every block thus
+contains polylogarithmically many probes, and in case (I) its distance
+to activation tends to infinity. The progress analysis uses this
+distance to bound the reference mass of the class at the block.
+
+Inside a block the algorithm prices on \emph{virtual weights}
+$\widetilde w$. At entry to the block let $\mathcal K$ be the union of
+the static family and the cut families of all records stored at that
+moment, the \emph{old cuts}, and fix a public integer
+$\Gamma\ge\psi_{\mathcal K}(\text{all experts})$. Set
+$\widetilde w:=\psi_{\mathcal K}$ at entry. Inside the block,
+$\widetilde w$ receives exactly the local factors and affine exits that
+the class receives there, and every local step of the class is priced on
+$\widetilde w$. No record made inside the block is widened before the
+block ends. For a block of type (I) at the call $u$, let $P(e)$ be the
+product of the returns of the children of $u$ to the class. For a block of
+type (II), let $P(e)$ be the product of the returns of its root trials
+to the class. In both cases $P(e)$ is a function of the expert and the
+transcript only. The block replaces the ordinary exit factor
+$1-s_u+s_uP$ of type (I) by $1-s_u+s_uP/\Gamma$. In a block of type
+(II) the actual weights are left unchanged during the group and are
+multiplied by $P/\Gamma$ at its end.
+
+\begin{lemma}[Short-block restarts]\label{ex:restart}
+Consider a block of a class in which the class is not restarted, run
+as just described, and let $W$ be the actual total weight of the class
+at its entry.
+\begin{enumerate}[label=(\alph*)]
+\item The actual total weight after the block is at most $W$. If the
+realized factors inside the block are applied to the actual entry
+weights, the total at every moment inside the block is at most
+$\Gamma W$.
+\item For every expert, the logarithm of the discounted factor is at
+least the logarithm of the undiscounted factor minus $\log\Gamma$:
+\[
+ \log\Bigl(1-s_u+s_u\frac{P}{\Gamma}\Bigr)\ge\log(1-s_u+s_uP)-\log\Gamma,
+ \qquad
+ \log\frac{P}{\Gamma}=\log P-\log\Gamma .
+\]
+Hence, if a reference measure of mass at most $U$ on the class
+integrates these logarithms, the discount costs at most $U\log\Gamma$.
+\item The discounted exit is a positive affine function of $P$ with
+intercept $1-s_u$, and the discount of type (II) is a common positive
+scalar. The actual weights after the block are determined by the old
+cuts together with the cuts of the records made inside the block.
+Replacing records made inside the block by records with pointwise
+smaller factors after the block ends preserves (a). A discount
+increases binary lengths by $O(\log\Gamma)$ bits.
+\item Suppose every block of the class is run in this way. Then at the
+end of every block, and at every moment outside blocks, the actual
+total weight is at most the total $W_0$ at the last start of the class,
+and every individual actual weight is at most $\Gamma W_0$ at every
+moment.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+The actual weights $w$ at entry are determined by the old cuts, by the
+remark after Definition~\ref{ex:actual}. Lemma~\ref{ex:domination}
+gives $w\le W\psi_{\mathcal K}$ pointwise. Inside the block the virtual
+weights start at $\psi_{\mathcal K}$ and every local step is priced on
+them. By Lemma~\ref{ex:wealth}(b), applied to the call $u$ in type (I)
+and to the consecutive root trials in type (II), their total at every
+moment is at most $\psi_{\mathcal K}(\text{all experts})\le\Gamma$.
+Just before the discount the virtual weights equal
+$\psi_{\mathcal K}P$, so $\sum_e\psi_{\mathcal K}(e)P(e)\le\Gamma$.
+Since $P\ge0$,
+\[
+ \sum_ew_eP(e)\le W\sum_e\psi_{\mathcal K}(e)P(e)\le W\Gamma .
+\]
+For type (I) the actual total after the exit is therefore
+\[
+ \sum_ew_e\Bigl(1-s_u+s_u\frac{P(e)}{\Gamma}\Bigr)
+ =(1-s_u)W+\frac{s_u}{\Gamma}\sum_ew_eP(e)\le W ,
+\]
+and for type (II) it is $\Gamma^{-1}\sum_ew_eP(e)\le W$. At an
+intermediate moment the realized factors so far form a product $P'$,
+and the virtual weights equal $\psi_{\mathcal K}P'$, with total at most
+$\Gamma$; the same domination gives $\sum_ew_eP'(e)\le\Gamma W$. This
+proves (a).
+
+For (b), $\Gamma\ge1$ gives
+$(1-s_u)\Gamma+s_uP\ge1-s_u+s_uP$; dividing by $\Gamma$ gives the first
+inequality, and the second is an identity. Integrating against the
+reference measure gives the stated cost. For (c), the form of the exits
+is immediate. The factor $P$ is a product of factors determined by the
+cuts of records made inside the block, combined by affine exits with
+common coefficients, so Lemma~\ref{ex:keys}(c) applies. Replacing a
+record by one with a pointwise smaller factor decreases $P$ pointwise,
+since all factors and coefficients are nonnegative, and so decreases the
+totals in (a). Finally, $\Gamma$ is an integer of $O(\log\Gamma)$ bits.
+
+For (d), consider first blocks of type (I) at depth $\lambda$. Outside
+the blocks, the class weights change only at exits of calls above depth
+$\lambda$. By (a), the exit of a block multiplies the actual weights
+by a factor that does not increase their total, whatever the entry
+weights are. The induction in the proof of Lemma~\ref{ex:wealth}(b),
+with blocks in place of local steps, shows that every call above depth
+$\lambda$ and every root trial preserves this property. Hence the total
+is at most $W_0$ outside blocks. Inside a block, (a) bounds the
+conceptual actual total by $\Gamma$ times the entry total, which is at
+most $\Gamma W_0$. For type (II), the actual weights change only at the
+ends of groups, and each such change does not increase the total by
+(a). Individual weights are bounded by totals.
+\end{proof}
+
+The bound $\Gamma$ is polynomial whenever the cut counts are. Suppose
+every record has at most $C_{\rm rec}$ cuts per axis and descriptor,
+the static family has at most $C_{\rm st}$ cuts per axis, and the class
+makes at most $n_{\rm loc}$ local steps over the execution. Then by
+\eqref{ex:entry-mass} one may take
+\[
+ \Gamma=N_{\desc}\bigl(C_{\rm rec}n_{\rm loc}+C_{\rm st}+1\bigr)^{\binom{q+1}2},
+\]
+where $N_{\desc}=\softO(N^{q+1})$ is the number of descriptors. Thus
+$\log\Gamma=O(\log N_{\desc}+q^2\log(n_{\rm loc}+C_{\rm st}+2))$. When $n_{\rm loc}$ and
+$C_{\rm st}$ are polynomial this is $O(\log(N+2))$ for linear
+programming and $O(\log(d+L_d+2))$ for fixed points. For a block of type (I), Lemma~\ref{ex:restart}(b) costs at
+most $U_u\log\Gamma$ in the score of the call $u$, where $U_u$ bounds the
+reference mass of the class at $u$. For blocks of type (II), with $U$
+bounding the root reference mass of the class and $T$ root trials, the
+total cost over the execution is at most $U\lceil T/L_{\rm b}\rceil
+\log\Gamma$.
+
+\begin{remark}[The progress analysis does not depend on the pricing
+weights]\label{ex:pricing-weights}
+The progress analysis (Theorem~\ref{pr:schedule}) fixes a consistent hypothesis and
+integrates logarithms of the realized factors of true experts. These
+factors are functions of the realized test prices, posted prices,
+feedback and records. The market enters the lower bounds only through
+Lemma~\ref{ex:true-gain}, which holds for every test price, and through
+the correction guarantees of Definition~\ref{sg:signed-contract}, which concern true
+references and not the pricing weights. Weights enter only through
+bounds on actual weights: the upper bounds of Lemma~\ref{ex:restart}(d)
+and lower bounds obtained from the floors of the factors. Neither uses
+the identity of the pricing weights. Therefore any rule for choosing
+test prices is admissible, provided every local step is priced on the
+weights that are then updated as in Lemma~\ref{ex:restart}. In
+particular, pricing on virtual weights inside blocks is legitimate.
+\end{remark}
